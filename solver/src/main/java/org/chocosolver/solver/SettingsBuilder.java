@@ -94,7 +94,7 @@ public class SettingsBuilder {
     public static final String MAX_SIZE_IN_MB_TO_USE_COMPACT_TABLE = "maxSizeInMBToUseCompactTable";
     @Option(name = "--maxSizeInMBToUseCompactTable",
             aliases = {"--model.maxSizeInMBToUseCompactTable", "-msmbuct"},
-            usage = "maximum estimated size, in MB, of the table to use compact table representation (default is 1024).")
+            usage = "maximum estimated size, in MB, of all the compact tables of a model (beyond, tables use STR2+) (default is 1024).")
     private long maxSizeInMBToUseCompactTable = 1024L;
 
     public static final String SORT_PROPAGATOR_ACTIVATION_WRT_PRIORITY = "sortPropagatorActivationWRTPriority";
@@ -676,14 +676,14 @@ public class SettingsBuilder {
     }
 
     /**
-     * @return maximum estimated size, in MB, of the table to use compact table representation
+     * @return maximum estimated size, in MB, of all the compact tables of a model (beyond, tables use STR2+)
      */
     public long getMaxSizeInMBToUseCompactTable() {
         return maxSizeInMBToUseCompactTable;
     }
 
     /**
-     * Define the maximum estimated size, in MB, of the table to use compact table representation.
+     * Define the maximum estimated size, in MB, of all the compact tables of a model (beyond, tables use STR2+).
      *
      * @param maxSizeInMBToUseCompactTable size threshold (in MB) to use compact table representation
      * @return the current instance
