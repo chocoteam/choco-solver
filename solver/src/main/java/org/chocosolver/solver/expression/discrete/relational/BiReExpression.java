@@ -11,6 +11,7 @@ import org.chocosolver.solver.constraints.Constraint;
 import org.chocosolver.solver.exception.SolverException;
 import org.chocosolver.solver.expression.discrete.arithmetic.ArExpression;
 import org.chocosolver.solver.expression.discrete.arithmetic.BiArExpression;
+import org.chocosolver.solver.expression.discrete.arithmetic.LinearForm;
 import org.chocosolver.solver.expression.discrete.arithmetic.NaArExpression;
 import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
@@ -78,6 +79,9 @@ public class BiReExpression implements ReExpression {
 
     @Override
     public BoolVar boolVar() {
+        if (me == null && (!e1.isExpressionLeaf() || !e2.isExpressionLeaf())) {
+            me = unaryBoolVar();
+        }
         if (me == null) {
             IntVar v1 = e1.intVar();
             IntVar v2 = e2.intVar();
@@ -175,6 +179,10 @@ public class BiReExpression implements ReExpression {
             }
             return model.scalar(vars, coefs, ope.toString(), 0);
         }else {
+            Constraint lin = linear();
+            if (lin != null) {
+                return lin;
+            }
             IntVar v1 = e1.intVar();
             IntVar v2 = e2.intVar();
             Model model = v1.getModel();
@@ -194,6 +202,22 @@ public class BiReExpression implements ReExpression {
             }
             throw new SolverException("Unexpected case");
         }
+    }
+
+    @Override
+    public boolean isLinear() {
+        return LinearForm.ofDifference(e1, e2) != null;
+    }
+
+    /**
+     * @return the scalar constraint equivalent to this expression when both sides are linear, <i>null</i> otherwise
+     */
+    private Constraint linear() {
+        LinearForm lf = LinearForm.ofDifference(e1, e2);
+        if (lf == null) {
+            return null;
+        }
+        return model.scalar(lf.vars, lf.coefs, ReExpression.scalarOperator(op).toString(), -lf.constant);
     }
 
     private static void fill(IntVar[] vars, int[] coefs,

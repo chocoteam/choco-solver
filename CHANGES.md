@@ -14,6 +14,8 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- Expressions: a logical expression over literals is posted as clauses, a comparison of linear expressions as a single `scalar`, and an expression over a single variable becomes a view or a reified membership, instead of intermediary variables or tables
+
 #### Contributors to this release:
 
 
