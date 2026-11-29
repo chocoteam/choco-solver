@@ -73,6 +73,9 @@ public class Model implements IModel {
      */
     private final TIntObjectHashMap<IntVar> cachedConstants;
 
+    private final BooleanConstraint trueConstraint;
+    private final BooleanConstraint falseConstraint;
+
     /**
      * Variables of the model
      */
@@ -211,6 +214,9 @@ public class Model implements IModel {
         this.hooks.put("C_Undef", MiniSat.C_Undef);
         this.hooks.clear();
         this.groups = new ArrayList<>();
+
+        this.trueConstraint = new BooleanConstraint(this, true);
+        this.falseConstraint = new BooleanConstraint(this, false);
     }
 
     /**
@@ -615,7 +621,7 @@ public class Model implements IModel {
      * @return a "true" constraint
      */
     public BooleanConstraint trueConstraint() {
-        return new BooleanConstraint(this, true);
+        return trueConstraint;
     }
 
     /**
@@ -624,7 +630,7 @@ public class Model implements IModel {
      * @return a "false" constraint
      */
     public BooleanConstraint falseConstraint() {
-        return new BooleanConstraint(this, false);
+        return falseConstraint;
     }
 
     /**

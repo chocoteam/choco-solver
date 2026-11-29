@@ -187,4 +187,8 @@ public class ConstraintsName {
     public static final String ALTERNATIVE = "ALTERNATIVE";
 
     public static final String SPAN = "SPAN";
+
+    public static final String TASKINTERSECTION = "TASKINTERSECTION";
+
+    public static final String DISJUNCTIVE = "DISJUNCTIVE";
 }

@@ -84,7 +84,7 @@ public class SpanTest {
             Assert.assertTrue(span.mayBePerformed());
             Assert.assertTrue(span.mustBePerformed());
 
-            // tasks[4]is not performed
+            // tasks[4] is not performed
             // Expected filtering : span.lct = 18 (since tasks[4] is not performed and it was the only one with lct > 18)
             tasks[4].forceToBeUnperformed(Cause.Null);
             model.getSolver().propagate();

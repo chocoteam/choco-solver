@@ -246,7 +246,6 @@ public interface IDecompositionFactory extends ISelf<Model> {
     default void disjunctiveDec(Task[] tasks, boolean strict) {
         // all durations must be positive or zero
         for (int i = 0; i < tasks.length; i++) {
-            tasks[i].getDuration().ge(0).post();
             BoolVar di0 = strict ? ref().boolVar(false) : ref().isEq(tasks[i].getDuration(), 0);
             for (int j = i + 1; j < tasks.length; j++) {
                 BoolVar dj0 = strict ? ref().boolVar(false) : ref().isEq(tasks[j].getDuration(), 0);
@@ -777,5 +776,35 @@ public interface IDecompositionFactory extends ISelf<Model> {
         ref().or(anyPerformed).post();
         ref().or(starts).post();
         ref().or(ends).post();
+    }
+
+    /**
+     * Creates and <b>posts</b> a decomposition of an intersection constraint, see {@link ISchedulingFactory#intersection(Task, Task, IntVar)}.
+     * Posts the following constraints, where {@code p} denotes the performed variable of a task:
+     * <ul>
+     *     <li>{@code intersection >= 0}</li>
+     *     <li>{@code or(not(p(task1)), not(p(task2)), intersection = max(0, min(task1.end - task2.start, task2.end - task1.start))}</li>
+     * </ul>
+     *
+     * @param task1 a task
+     * @param task2 another task
+     * @param intersection the intersection variable
+     */
+    default void intersectionDec(Task task1, Task task2, IntVar intersection) {
+        ref().arithm(intersection, ">=", 0).post();
+
+        IntVar d1 = task1.getEnd().sub(task2.getStart()).intVar();
+        IntVar d2 = task2.getEnd().sub(task1.getStart()).intVar();
+
+        IntVar min = ref().intVar(Math.min(d1.getLB(), d2.getLB()), Math.min(d1.getUB(), d2.getUB()));
+        IntVar max = ref().intVar(Math.min(d1.getLB(), d2.getLB()), Math.min(d1.getUB(), d2.getUB()));
+
+        ref().min(min, d1, d2).post();
+        ref().max(max, ref().intVar(0), min).post();
+        ref().or(
+            task1.getPerformed().not(),
+            task2.getPerformed().not(),
+            max.eq(intersection).boolVar()
+        ).post();
     }
 }
