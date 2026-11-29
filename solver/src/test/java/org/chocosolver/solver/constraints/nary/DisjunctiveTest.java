@@ -12,6 +12,7 @@ import org.chocosolver.solver.constraints.Constraint;
 import org.chocosolver.solver.constraints.nary.disjunctive.PropDisjunctiveTwoTasks;
 import org.chocosolver.solver.constraints.nary.disjunctive.PropagatorDisjunctive;
 import org.chocosolver.solver.constraints.nary.disjunctive.PropagatorDisjunctiveOptional;
+import org.chocosolver.solver.constraints.unary.BooleanConstraint;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.search.strategy.selectors.values.IntDomainMin;
@@ -68,7 +69,9 @@ public class DisjunctiveTest {
                                                .toArray(Task[][]::new);
         for (Task[] tasks : tasksTrueConstraint) {
             Constraint disjunctive = model.disjunctive(tasks);
-            Assert.assertEquals(disjunctive, model.trueConstraint());
+            Assert.assertTrue(disjunctive instanceof BooleanConstraint);
+            Assert.assertTrue(disjunctive.getPropagator(0) instanceof BooleanConstraint.PropBoolean propBoolean
+                              && propBoolean.bool);
         }
 
         Task[][] tasksDisjunctiveTwoTasks = allParts.stream()
