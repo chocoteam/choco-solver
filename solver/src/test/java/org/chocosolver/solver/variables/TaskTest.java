@@ -417,6 +417,51 @@ public class TaskTest {
     }
 
     @Test(groups = "1s", timeOut = 60000)
+    public void testOptionalTaskNotPerformedInCumulative1284() {
+        for (int order = 0; order < 3; order++) {
+            Model m = new Model();
+            IntVar start = m.intVar("start", 0, 6);
+            IntVar end = m.intVar("end", 0, 9);
+            BoolVar performed = m.boolVar("performed");
+            Task task = new OptionalTask(start, m.intVar(2), end, performed);
+            m.cumulative(new Task[]{task}, new IntVar[]{m.intVar(1)}, m.intVar(1)).post();
+            Solver s = m.getSolver();
+            if (order == 1) {
+                s.setSearch(Search.inputOrderLBSearch(performed, start, end));
+            } else if (order == 2) {
+                s.setSearch(Search.inputOrderLBSearch(start, end, performed));
+            }
+            int nbPerformed = 0;
+            int nbNotPerformed = 0;
+            while (s.solve()) {
+                if (performed.getValue() == 1) {
+                    Assert.assertEquals(end.getValue(), start.getValue() + 2);
+                    nbPerformed++;
+                } else {
+                    nbNotPerformed++;
+                }
+            }
+            Assert.assertEquals(nbPerformed, 7, "order " + order);
+            Assert.assertTrue(nbNotPerformed > 0, "order " + order);
+        }
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testOptionalTaskIsEntailed1284() throws ContradictionException {
+        IntVar start = model.intVar("start", 1);
+        IntVar end = model.intVar("end", 2);
+        BoolVar performed = model.boolVar("performed");
+        Task task = new OptionalTask(start, model.intVar(2), end, performed);
+        Assert.assertEquals(task.isEntailed(), ESat.UNDEFINED);
+        model.getEnvironment().worldPush();
+        performed.instantiateTo(0, Cause.Null);
+        Assert.assertEquals(task.isEntailed(), ESat.TRUE);
+        model.getEnvironment().worldPop();
+        performed.instantiateTo(1, Cause.Null);
+        Assert.assertEquals(task.isEntailed(), ESat.FALSE);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
     public void testTasksAsPropagatorCanBeInSeveralConstraints() {
         int nbR = 3;
         int nbT = 25;
