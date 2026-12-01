@@ -449,8 +449,13 @@ public class Task extends Propagator<IntVar> {
 
     @Override
     public ESat isEntailed() {
-        if (start.isInstantiated() && duration.isInstantiated() && end.isInstantiated()) {
-            return ESat.eval(start.getValue() + duration.getValue() == end.getValue());
+        if (!mayBePerformed()) {
+            return ESat.TRUE;
+        } else if (start.isInstantiated() && duration.isInstantiated() && end.isInstantiated()) {
+            if (start.getValue() + duration.getValue() == end.getValue()) {
+                return ESat.TRUE;
+            }
+            return mustBePerformed() ? ESat.FALSE : ESat.UNDEFINED;
         } else {
             return ESat.UNDEFINED;
         }

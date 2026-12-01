@@ -32,6 +32,8 @@ NEXT MILESTONE
 - `reify()` on a constraint without propagator, such as the void constraint returned by constraints decomposed with LCG (`globalCardinality`, `increasing`, `element`, `table`, ...), raises an explicit `SolverException` instead of an `ArrayIndexOutOfBoundsException` (#1274)
 - Fix `allDifferent` with LCG (#1274): when the variables have enumerated domains and as many values as variables, permanent SAT clauses ("each value occurs") were added when the propagator was created, thus a reified (or unused) `allDifferent` lost solutions. They are now added when the constraint is posted, through the new `Propagator.onPost(dynamic, reified)` hook, which tells whether the propagator is reified or added during the resolution
 - Document that some constraints decomposed with LCG cannot be reified, and that the decomposed `mod` forbids `Y = 0` (#1274)
+- Fix a `SolverException` ("This propagator is already defined in a constraint") when the same `Task` objects are used in several `cumulative` constraints, a regression of 6.0.2 (#1282, #1283)
+- Fix an `InvalidSolutionException` with an `OptionalTask` that is not performed, for instance in a `cumulative` (#1284): its entailment checked `start + duration = end` whatever the value of `performed`. The relation is now checked only when the task is performed
 
 #### Settings
 - The seed is declared in the settings: `SettingsBuilder.setSeed(long)`, the `seed` property or the `-seed` option (#1207, #1209). The `-seed` option of the parsers was ignored, and `dom/wdeg`, `CHS`, `FRBA`, `FLBA` and `activity` strategies always used a seed of 0; they now use the seed of the model. The default seed is still 0
