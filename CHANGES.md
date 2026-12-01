@@ -12,12 +12,12 @@ NEXT MILESTONE
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
-See [milestone 6.0.4](https://github.com/chocoteam/choco-solver/milestone/xx)
+See [milestone 6.1.0](https://github.com/chocoteam/choco-solver/milestone/45)
 
 #### Contributors to this release:
 
 
-**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.0.4
+**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.1.0
 
 6.0.3 - 01 Dec 2026
 ---------------------
