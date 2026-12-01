@@ -9,7 +9,6 @@ package org.chocosolver.solver;
 import org.chocosolver.memory.IEnvironment;
 import org.chocosolver.solver.constraints.ISatFactory;
 import org.chocosolver.solver.search.strategy.Search;
-import org.chocosolver.solver.variables.impl.IntVarLazyLit;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -31,6 +30,8 @@ import java.util.function.Supplier;
 public class Settings {
 
     private final Predicate<Solver> modelChecker;
+
+    private final long seed;
 
     private final boolean cloneVariableArrayInPropagator;
 
@@ -76,8 +77,6 @@ public class Settings {
 
     private final int reduceLearntClausesFactor;
 
-    private final boolean intVarLazyLitWithWeakBounds;
-
     private final double ibexContractionRatio;
 
     private final boolean ibexRestoreRounding;
@@ -102,6 +101,7 @@ public class Settings {
 
     protected Settings(SettingsBuilder builder) {
         this.modelChecker = builder.getModelChecker();
+        this.seed = builder.getSeed();
         this.cloneVariableArrayInPropagator = builder.cloneVariableArrayInPropagator();
         this.enableViews = builder.enableViews();
         this.enumeratedDomainSizeThreshold = builder.getEnumeratedDomainSizeThreshold();
@@ -124,7 +124,6 @@ public class Settings {
         this.nbMaxLearnt = builder.getNbMaxLearntClauses();
         this.reduceLearntClausesBase = builder.getReduceLearntClausesBase();
         this.reduceLearntClausesFactor = builder.getReduceLearntClausesFactor();
-        this.intVarLazyLitWithWeakBounds = builder.enableIntVarLazyLitWithWeakBounds();
         this.ibexContractionRatio = builder.getIbexContractionRatio();
         this.ibexRestoreRounding = builder.getIbexRestoreRounding();
         this.lcg = builder.isLCG();
@@ -136,6 +135,13 @@ public class Settings {
         this.nogoodFromRestartMinimize = builder.nogoodFromRestartMinimize();
         this.environmentSupplier = builder.getEnvironmentSupplier();
         this.additionalSettings = new HashMap<>(builder.getAdditionalSettings());
+    }
+
+    /**
+     * @return the seed value.
+     */
+    public long getSeed() {
+        return seed;
     }
 
     /**
@@ -382,13 +388,6 @@ public class Settings {
      */
     public int getReduceLearntClausesFactor() {
         return reduceLearntClausesFactor;
-    }
-
-    /**
-     * @return <tt>true</tt> if the {@link IntVarLazyLit} propagator uses weak bounds.
-     */
-    public boolean enableIntVarLazyLitWithWeakBounds() {
-        return intVarLazyLitWithWeakBounds;
     }
 
     /**

@@ -4,6 +4,100 @@ Choco Solver ChangeLog
 This file is dedicated to sum up the new features added and bugs fixed in Choco-solver since the version, 4.0.0.
 **Note**: double-space is replaced by "\t" character on release process. Make sure the format is ok.
 
+6.0.3 - 01 Dec 2026
+---------------------
+
+### Major features:
+
+#### Backtrackable memory
+- Fix the bounds of one-word bit sets (#934): 32-bit range operations accept the exclusive end `32`, and 64-bit writes reject indices and ranges beyond the word instead of modifying unrelated bits
+
+#### Parsers
+- XCSP3: fix several constraints found wrong by the unit tests of PyCSP3 (#1248): `pow` in primitive constraints, `allDifferent` on a matrix with `except`, `ordered` with `lengths`, `lex` on a matrix with `ge` or `gt`, `sum` with a `notin` condition and `count` with a condition on an interval
+- XCSP3: handle reified constraints, i.e. `reifiedBy`, `hreifiedFrom` and `hreifiedTo`, which were ignored (#1248). The reification is refused with an explicit message when it cannot be handled, as for `slide` and logic meta-constraints
+- XCSP3: fix `cardinality` with variables as values and `closed="true"` (#1260): the closure was posted on free set variables, linked neither to the list nor to the values, which raised a `ClassCastException` in the default search. `globalCardinalityDec` now states that each variable of the list is equal to one of the values
+- XCSP3: fix `maximumArg` and `minimumArg` (#1260): `rank="any"` was handled as `rank="first"`, so solutions were missing, and `rank="last"` linked the index with a shifted view, which gave wrong solutions. With `rank="any"` and a condition that does not fix the index (`ne`, `in`, `gt`, ...), no auxiliary index variable is created any more, so each solution is found once
+- XCSP3: fix `element` without index (#1270): with a condition on a variable (`<value> v </value>`), an interval or a set, an auxiliary index variable was enumerated with the others, so a solution was found once per matching position, and its domain had one value too many. The constraint is now stated as "at least one variable of the list satisfies the condition", without any auxiliary index
+- XCSP3: fix an `IllegalStateException` when printing a solution of an instance with an array involved in no constraint (#1270): the array was declared as an empty group of variables, so the default round-robin search stopped before instantiating the other variables
+- XCSP3: add `XCSPParserTest`, which checks the solutions of small instances against the ones found by brute force
+- MiniZinc: the jar file installs itself as a MiniZinc solver with `java -jar choco-solver-X.Y.Z-light.jar --install-minizinc`, so that the scripts and the global constraints definition no longer need to be downloaded separately
+- MiniZinc: `choco.msc` refers to its files with relative paths and the scripts find the jar file built in `parsers/target` (or given by `CHOCO_JAR`): nothing has to be edited to use them from the source code
+- MiniZinc: fix the random seed set from MiniZinc (`-r`), which was refused by Choco-solver
+- XCSP3: `xcsp3-exec` and `run.sh` no longer refer to absolute paths
+- `java -jar choco-solver-X.Y.Z-light.jar <file>` no longer prints its arguments before solving, which broke the XCSP3 output format
+- Docker: the `chocoteam/choco-solver-mzn` images, standard and with LCG (`-X`), are built and pushed on each tag
+- XCSP3 and FlatZinc: fix an endless enumeration of the same solution when enumerating all solutions of a satisfaction problem with free search or LCG. Restarting on each solution is now turned on only when optimizing
+
+#### Constraints & LCG
+- `reify()` on a constraint without propagator, such as the void constraint returned by constraints decomposed with LCG (`globalCardinality`, `increasing`, `element`, `table`, ...), raises an explicit `SolverException` instead of an `ArrayIndexOutOfBoundsException` (#1274)
+- Fix `allDifferent` with LCG (#1274): when the variables have enumerated domains and as many values as variables, permanent SAT clauses ("each value occurs") were added when the propagator was created, thus a reified (or unused) `allDifferent` lost solutions. They are now added when the constraint is posted, through the new `Propagator.onPost(dynamic, reified)` hook, which tells whether the propagator is reified or added during the resolution
+- Document that some constraints decomposed with LCG cannot be reified, and that the decomposed `mod` forbids `Y = 0` (#1274)
+- Fix a `SolverException` ("This propagator is already defined in a constraint") when the same `Task` objects are used in several `cumulative` constraints, a regression of 6.0.2 (#1282, #1283)
+- Fix an `InvalidSolutionException` with an `OptionalTask` that is not performed, for instance in a `cumulative` (#1284): its entailment checked `start + duration = end` whatever the value of `performed`. The relation is now checked only when the task is performed
+
+#### Settings
+- The seed is declared in the settings: `SettingsBuilder.setSeed(long)`, the `seed` property or the `-seed` option (#1207, #1209). The `-seed` option of the parsers was ignored, and `dom/wdeg`, `CHS`, `FRBA`, `FLBA` and `activity` strategies always used a seed of 0; they now use the seed of the model. The default seed is still 0
+
+#### Constraints & Expressions
+- Fix n-ary `iff` and `xor` expressions (#1248, #1255): n-ary `iff` is now evaluated as "all the expressions are equal", as in `decompose()`, and their reification no longer relies on a free auxiliary variable
+- `regular`, `costRegular` and `multiCostRegular`: values of the variables outside [0,65535], e.g. negative ones, are no longer accepted instead of raising an exception (#280)
+- `regular` on an empty array is satisfied if and only if the automaton accepts the empty word, instead of raising an exception (#335)
+- `FiniteAutomaton` refuses a regexp containing a letter, which was silently mapped to another value (#318)
+- `FiniteAutomaton`: fix the endless loop when building an automaton from a regexp covering the upper bound of the alphabet, e.g. `new FiniteAutomaton(".")` (#336). The alphabet no longer contains a fake `-1` symbol
+- Upgrade `dk.brics:automaton` from 1.11-8 to 1.13-1. The groupId changes (`dk.brics.automaton` -> `dk.brics`) and the module is now named `dk.brics.automaton`: `module-info.java` requires it under this name
+- `FiniteAutomaton(regexp, min, max)`: `min` and `max` are now compared to the integers and no longer to the character codes, which are shifted by the characters reserved by the regexp syntax. For instance, `new FiniteAutomaton(".", 0, 100)` had no value from 94 to 100, so `regular` removed them wrongly
+- `FiniteAutomaton.toDot()`: the labels only list the integers of [min,max]; the first symbol of a transition was not bounded and the characters reserved by the regexp syntax were written as `-1`
+- `FiniteAutomaton`: the documentation states that the integers are in [0,65526] and not [0,65535], since the characters reserved by the regexp syntax cannot stand for an integer
+- `multiCostRegular`: fix solutions wrongly removed after a look-ahead of the search, e.g. `IntDomainBest` in the default strategy of an optimization problem (#1163). The propagator did not detect that a world was cancelled without a backtrack, and filtered with the shortest and longest paths computed for another branch
+- `costRegular` and `knapsack`: fix solutions wrongly removed after a look-ahead of the search, for the same reason (#1163). `costRegular` removed arcs of another branch and `knapsack` used the critical item of another branch
+- `sum` and `scalar` compared to a constant, and the expressions compared to a constant (e.g. `x.eq(1)`), no longer add a variable for the constant to the model (#743)
+- An implication (`impliedBy`, `ImpliedConstraint`) is named `IMPLIEDCONSTRAINT` instead of `REIFICATIONCONSTRAINT`, and the Javadoc of `ImpliedConstraint` and `PropReif` is fixed (#1087)
+- Fix the reification and the negation of `arithm(x, op1, y, op2, c)` with `*` or `/`, e.g. `arithm(x, "*", y, "<", 2).reify()`: the boolean could be false while the relation held, because the intermediate variable of the decomposition was free under negation. Same fix for `arithm(x, op1, y, op2, z)` with `/` and three variables, e.g. `arithm(x, "/", y, "!=", z).reify()`. A division by zero makes the relation false, so its negation holds when the divisor is 0; `arithm(x, op, y, "/", 0)` is now a false constraint
+
+#### Search & Strategies
+- Fix `TimeUtils.convertInMilliseconds` (used by `limitTime(String)`), which silently misread durations such as "50ms" (50 minutes), "1.5m" or "0.5h" (#1271): the whole string is now checked, "ms" is accepted, and an `IllegalArgumentException` is thrown when the format is not respected (e.g. decimal minutes, "2min")
+- Fix `findAllOptimalSolutions`, `streamOptimalSolutions` and `tableSampling`, which lost the stop criteria declared beforehand (e.g. `limitTime`) because they reset the solver between two phases. These criteria are now kept. `streamOptimalSolutions` also ignored its `stop` argument in the second phase. Add `Solver.getStopCriteria()`. Note that counters are reset with the solver, so a time limit applies to each phase
+- Fix a wrong "no solution" with LCG, and an endless search without LCG, when an assignment ("=") or a removal ("!=") decision is made on a value that is not in the domain, e.g. with `IntDomainMiddle` (as for the MiniZinc annotation `indomain_middle`) on a domain with holes (#1210). Such a decision is now made on the closest value of the domain
+- Fix a wrong "no solution" with LCG, and an endless search without LCG, when an assignment ("=") or a removal ("!=") decision is made on a value strictly inside a bounded domain, e.g. with `IntDomainMedian` (as for the MiniZinc annotation `indomain_median` on large domains) (#1279). Such a refutable decision is now applied as a split: "x = v" as "x <= v", refuted as "x > v", and "x != v" as "x > v", refuted as "x <= v". A decision on a bound, or a decision that is not refutable, is applied as is
+- `ObjectiveStrategy`: fix the split point of the `DICHOTOMIC` policy, which was rounded down for both `MINIMIZE` and `MAXIMIZE` (#1252). It is now rounded towards the bound to improve, so that minimizing an objective and maximizing its opposite try mirrored cuts. This changes the cut tried when maximizing
+- `ObjectiveStrategy`: add a `largerHalfFirst` parameter to try the larger half of the objective domain first, also available with `Search.objectiveStrategy(objective, largerHalfFirst)`
+- `ObjectiveStrategy`: a decision that does not reduce the domain of the objective is not returned anymore
+- **Breaking**: `ObjectiveStrategy` has a single constructor, `ObjectiveStrategy(objective, policy, fraction, largerHalfFirst)`. The `int[] coefs` parameter is replaced by a `double` fraction in [0, 1]: `[a, b]` becomes `b / (a + b)`
+- `ParallelPortfolio`: fix an endless enumeration of the same solution on satisfaction problems. Workers now restart on each solution only when optimizing
+- `ParallelPortfolio`: each model runs on its own thread, so that all the searches start at once, even with more models than processors (#1262). The threads are reused between calls to `solve()` and the models no longer take a lock to check whether they must stop (twice as many nodes per second with 8 models). An exception thrown by a reliable model is now thrown by `solve()`, and the cuts on the objective shared between models are thread-safe
+- Fix `solve()` called again after a failure at the root, during the initial propagation or after a restart (e.g. because of the objective cut), which built an assignment violating the posted constraints: `InvalidSolutionException` with the checker, invalid solutions returned silently with `SettingsBuilder.prod()`, and wrong optima in `ParallelPortfolio` (#1281). The search is now terminated, so `solve()` keeps returning `false` until `reset()` is called
+
+#### Lazy Clause Generation
+- Performance: the watch lists of the SAT solver are stored in an array indexed by literal instead of a hash map, which speeds up unit propagation (about 6% more nodes per second on average on FlatZinc instances solved with LCG, same search tree)
+- Faster lookup of the bound literals of an integer variable with lazy literals (`StrongBound`): a binary search on a sorted index replaces the walk of the chain from the lower bound, which was long on upper bound updates. The search is unchanged; about 10 % more nodes per second on some FlatZinc instances
+- **Breaking**: remove the weak chaining of the bound literals (`WeakBound`), which did not link the bound literals of a variable with each other, and the `ILazyBound` interface. The `intVarLazyLitWithWeakBounds` setting (`SettingsBuilder.setIntVarLazyLitWithWeakBounds(boolean)`, `Settings.enableIntVarLazyLitWithWeakBounds()`, options `--intVarLazyLitWithWeakBounds`, `--sat.intVarLazyLitWithWeakBounds` and `-ivllwwb`) is removed. It was off by default, so the default behaviour is unchanged
+- Fix an `UnsupportedOperationException` when a solution is found after a removal ("!=") decision, or a refuted assignment ("=") decision, on a bound of a bounded domain, e.g. with `FullyRandom`: the nogood excluding the solution asked for a "=" literal, which a bounded domain does not have. It now uses the equivalent bound literal
+- Fix `NullPointerException`s raised depending on the order in which the classes `Reason` and `MiniSat` were first loaded: their static initializations depended on each other
+
+#### Build, CI & Tooling
+- Snapshot versions are no longer published on Maven Central
+- Releases are made with a GitHub Action, and the website is deployed when a release tag is pushed
+
+#### Documentation
+- The user documentation and tutorials move from the website repository to `docs/` (imported by the website as a Hugo module), with tested Java and Python examples
+- Add a developer guide (`docs/dev`), `AGENTS.md`, and refresh `CONTRIBUTING.md` and the pull request template
+- Document `CostAutomaton` and `ICostAutomaton`, and the limits of the regexps of `FiniteAutomaton` (#305)
+
+### Deprecated API (to be removed in next release):
+- `Model.setSeed(long)`: declare the seed in the settings with `SettingsBuilder.setSeed(long)`
+- `IntDomainMiddle(ToDoubleFunction, boolean)`: the function was ignored, use `IntDomainMiddle(boolean)`
+
+### Other closed issues and pull requests:
+See [milestone 6.0.3](https://github.com/chocoteam/choco-solver/milestone/44)
+
+#### Contributors to this release:
+- Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Arthur Godet <arth.godet@gmail.com>
+- Jaehong Park <105151063+PHJ2000@users.noreply.github.com>
+
+
+**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.2...v6.0.3
+
 6.0.2 - 06 Oct 2026
 ---------------------
 

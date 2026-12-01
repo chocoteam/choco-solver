@@ -417,6 +417,7 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
             searchMonitors.onContradiction(ce);
             cancelTrail();
             stop = true;
+            canBeRepaired = false;
             ok = false;
         }
         // call to HeuristicVal.update(Action.initial_propagation)
@@ -875,7 +876,9 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
             action = extend;
         } catch (ContradictionException e) {
             // trivial inconsistency is detected, due to the cut
+            engine.flush();
             stop = true;
+            canBeRepaired = false;
         }
         searchMonitors.afterRestart();
     }
@@ -912,6 +915,18 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         } else {
             // The cut can be injected as soon as it is received.
             this.getObjectiveManager().updateBestSolution(newBestVal);
+        }
+    }
+
+    /**
+     * Prepares this solver to receive cuts from another thread, with {@link #onReceivingExternalCut(int)},
+     * while it is running.
+     * When LCG is plugged-in, the restart strategy that manages the cut injection is declared now,
+     * so that the restart strategies are not modified by another thread during the search.
+     */
+    void prepareForExternalCuts() {
+        if (isLCG()) {
+            getRestartBeforeCut();
         }
     }
 
@@ -1484,6 +1499,13 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
                 criteria.remove(c);
             }
         }
+    }
+
+    /**
+     * @return a copy of the stop criteria currently declared.
+     */
+    public List<Criterion> getStopCriteria() {
+        return new ArrayList<>(criteria);
     }
 
     /**

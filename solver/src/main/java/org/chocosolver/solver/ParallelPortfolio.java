@@ -27,7 +27,11 @@ import java.util.List;
 import java.util.Spliterator;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
@@ -41,13 +45,13 @@ import java.util.stream.StreamSupport;
  * A Portfolio helper.
  * </p>
  * <p>
- * The ParallelPortfolio resolution of a problem is made of four steps:
+ * The ParallelPortfolio resolution of a problem is made of three steps:
  *      <ol>
  *          <li>adding models to be run in parallel,</li>
  *          <li>running resolution in parallel,</li>
  *          <li>getting the model which finds a solution (or the best one), if any.</li>
  *      </ol>
- *      Each of the four steps is needed and the order is imposed too.
+ *      Each of the three steps is needed and the order is imposed too.
  *      In particular, in step 1. each model should be populated individually with a model of the problem
  *      (presumably the same model, but not required).
  *      Populating model is not managed by this class and should be done before applying step 2.,
@@ -89,7 +93,8 @@ import java.util.stream.StreamSupport;
  *
  * </p>
  * <p>
- *     This class uses Java 8 streaming feature, and may be not compliant with older versions.
+ *     Each model runs in its own thread.
+ *     The threads are reused from one call to {@link #solve()} to the next.
  * </p>
  *
  *
@@ -131,14 +136,37 @@ public class ParallelPortfolio {
      */
     private final HashMap<Model, Boolean> unalterable;
 
+    /**
+     * Set to {@code true} to stop all the models.
+     * @implNote It is read by each model at each step of its search loop,
+     * so it must be accessed without any lock.
+     */
     private final AtomicBoolean solverTerminated = new AtomicBoolean(false);
     private final AtomicBoolean solutionFound = new AtomicBoolean(false);
     private final AtomicInteger solverRunning = new AtomicInteger(0);
 
     /**
+     * Runs the models.
+     * A thread is created on demand when all the threads are busy and stops after being idle for a while,
+     * so that the threads are reused by successive calls to {@link #solve()} (e.g., when enumerating solutions).
+     * They are daemon threads, so that they do not prevent the JVM from exiting.
+     */
+    private final ExecutorService executor = new ThreadPoolExecutor(0, Integer.MAX_VALUE,
+            10L, TimeUnit.SECONDS, new SynchronousQueue<>(), new ThreadFactory() {
+                private final AtomicInteger count = new AtomicInteger();
+
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "choco-portfolio-" + count.getAndIncrement());
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
+    /**
      * Point to (one of) the solver(s) which found a solution
      */
-    private Model finder;
+    private volatile Model finder;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///////////////////////////////////////      CONSTRUCTOR      //////////////////////////////////////////////////////
@@ -163,7 +191,8 @@ public class ParallelPortfolio {
     /**
      * Creates a new ParallelPortfolio
      * This class stores the models to be executed in parallel in a {@link ArrayList} initially empty.
-     * Search heuristics will be changed automatically (except for the first thread that will remain in the same configuration).
+     * The search heuristics of a model are changed automatically, unless the model is declared unalterable
+     * with {@link #addModel(Model, boolean, boolean)}.
      */
     public ParallelPortfolio() {
         this(true);
@@ -261,43 +290,70 @@ public class ParallelPortfolio {
      * </p>
      *
      * @return <code>true</code> if and only if at least one new solution has been found.
-     * @throws SolverException if no model or only model has been added.
+     * @throws SolverException if no model has been added.
+     * @throws RuntimeException the exception thrown by a reliable model, if any.
+     * The other models are then stopped.
      */
     public boolean solve() {
-        getSolverTerminated().set(false);
-        getSolutionFound().set(false);
-        getSolverRunning().set(models.size());
+        solverTerminated.set(false);
+        solutionFound.set(false);
+        solverRunning.set(models.size());
         if (!isPrepared) {
             prepare();
         }
-        ExecutorService executorService = Executors.newFixedThreadPool(models.size());
-        try {
-            // run the solve() method of each model in parallel
-            executorService.submit(() -> models.parallelStream().forEach(m -> {
-                if (!getSolverTerminated().get()) {
+        // run the solve() method of each model in parallel, one dedicated thread per model,
+        // so that no model waits for another one to complete (see issue #1262)
+        List<Future<?>> futures = new ArrayList<>(models.size());
+        for (Model m : models) {
+            futures.add(executor.submit(() -> {
+                if (!solverTerminated.get()) {
                     boolean so = m.getSolver().solve();
                     // if a solution is found, update the best model
                     if (!so || finder == m) {
-                        getSolverTerminated().set(so || reliableness.get(m) || getSolverRunning().decrementAndGet() <= 0);
+                        solverTerminated.set(so || reliableness.get(m) || solverRunning.decrementAndGet() <= 0);
                     }
                 }
-            })).get();
-        } catch (InterruptedException | ExecutionException | SolverException e) {
-            getSolverRunning().decrementAndGet();
-            //If an InvalidSolutionException occurs and at least one model is not reliable
-            // the exception may come from this model and should be ignored
-            if (e.getCause() instanceof InvalidSolutionException) {
-                InvalidSolutionException ex = (InvalidSolutionException) e.getCause();
-                if (reliableness.get(ex.getModel())) {
-                    throw (SolverException) e.getCause();
-                }// else ignore the error
-            } else {
-                e.printStackTrace();
-            }
+            }));
         }
-        executorService.shutdownNow();
-        getSolverTerminated().set(false);// otherwise, solver.isStopCriterionMet() always returns true
-        if (getSolutionFound().get() && models.get(0).getResolutionPolicy() != ResolutionPolicy.SATISFACTION) {
+        Throwable error = null;
+        try {
+            for (int i = 0; i < futures.size(); i++) {
+                try {
+                    futures.get(i).get();
+                } catch (ExecutionException e) {
+                    // An error in a reliable model makes the result of the portfolio unreliable:
+                    // the other models are stopped and the error is thrown.
+                    // An error in an unreliable model (for instance, an InvalidSolutionException
+                    // due to the constraints it adds) is ignored.
+                    if (reliableness.get(models.get(i))) {
+                        if (error == null) {
+                            error = e.getCause();
+                        }
+                        solverTerminated.set(true);
+                    } else {
+                        if (!(e.getCause() instanceof InvalidSolutionException)) {
+                            e.printStackTrace();
+                        }
+                        if (solverRunning.decrementAndGet() <= 0) {
+                            solverTerminated.set(true);
+                        }
+                    }
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            solverTerminated.set(true);
+        }
+        if (error != null) {
+            solverTerminated.set(false);
+            // the tasks are runnables: they can only throw unchecked exceptions
+            if (error instanceof Error) {
+                throw (Error) error;
+            }
+            throw (RuntimeException) error;
+        }
+        solverTerminated.set(false);// otherwise, solver.isStopCriterionMet() always returns true
+        if (solutionFound.get() && models.get(0).getResolutionPolicy() != ResolutionPolicy.SATISFACTION) {
             int bestAll = getBestModel().getSolver().getBestSolutionValue().intValue();
             for (Model m : models) {
                 int mVal = m.getSolver().getBestSolutionValue().intValue();
@@ -308,7 +364,7 @@ public class ParallelPortfolio {
                 } else assert m.getResolutionPolicy() != ResolutionPolicy.MINIMIZE || mVal >= bestAll || m.getSolver().isLCG() : mVal + " < " + bestAll;
             }
         }
-        return getSolutionFound().get();
+        return solutionFound.get();
     }
 
     /**
@@ -400,18 +456,19 @@ public class ParallelPortfolio {
         for (int i = 0; i < models.size(); i++) {
             Model model = models.get(i);
             Solver solver = model.getSolver();
-            solver.addStopCriterion(() -> getSolverTerminated().get());
+            solver.addStopCriterion(solverTerminated::get);
             solver.plugMonitor((IMonitorSolution) () -> updateFromSolution(solver.getModel()));
             if (!unalterable.get(model)) {
                 configureModel(model, searchID++);
             }
+            solver.prepareForExternalCuts();
         }
     }
 
     private synchronized void updateFromSolution(Model m) {
         if (m.getResolutionPolicy() == ResolutionPolicy.SATISFACTION) {
             finder = m;
-            getSolutionFound().set(true);
+            solutionFound.set(true);
         } else {
             int solverVal = ((IntVar) m.getObjective()).getValue();
             int bestVal = m.getSolver().getObjectiveManager().getBestSolutionValue().intValue();
@@ -421,12 +478,38 @@ public class ParallelPortfolio {
                 assert
                         m.getResolutionPolicy() != ResolutionPolicy.MINIMIZE || solverVal >= bestVal : solverVal + "<" + bestVal;
             if (solverVal == bestVal) {
-                getSolutionFound().set(true);
+                solutionFound.set(true);
                 finder = m;
                 models.forEach(s1 -> s1.getSolver().onReceivingExternalCut(bestVal));
             }
         }
     }
+
+    /**
+     * Search configuration of a worker whose search heuristics can be changed.
+     *
+     * @param varSel       the variable selection heuristic
+     * @param lastConflict the parameter of the last conflict meta-strategy
+     * @param shareNogoods whether the worker shares its nogoods, when it is reliable
+     */
+    private record WorkerConf(SearchParams.VariableSelection varSel, int lastConflict, boolean shareNogoods) {
+    }
+
+    /**
+     * The search configurations of the workers, the i-th worker gets the i-th one.
+     * The last one is given to the remaining workers.
+     */
+    private static final WorkerConf[] WORKER_CONFS = {
+            new WorkerConf(SearchParams.VariableSelection.DOMWDEG, 2, true),
+            new WorkerConf(SearchParams.VariableSelection.CHS, 2, true),
+            new WorkerConf(SearchParams.VariableSelection.DOMWDEG_CACD, 2, true),
+            new WorkerConf(SearchParams.VariableSelection.FRBA, 2, true),
+            new WorkerConf(SearchParams.VariableSelection.ACTIVITY, 2, false),
+            new WorkerConf(SearchParams.VariableSelection.DOMWDEG_CACD, 2, false),
+            new WorkerConf(SearchParams.VariableSelection.DOMWDEG, 2, true),
+            new WorkerConf(SearchParams.VariableSelection.FRBA, 2, false),
+            new WorkerConf(SearchParams.VariableSelection.CHS, 1, false),
+    };
 
     private void configureModel(Model worker, int searchID) {
         ResolutionPolicy policy = worker.getResolutionPolicy();
@@ -435,127 +518,20 @@ public class ParallelPortfolio {
         // common settings
         bb.setRestartPolicy(SearchParams.Restart.GEOMETRIC, 10, 1.05, 50_000, true);
         bb.setNogoodOnRestart(true);
-        bb.setRestartOnSolution(true);
+        // restarting on solution only makes sense when optimizing:
+        // when enumerating, the same solution would be found again and again
+        bb.setRestartOnSolution(opt);
         bb.setExcludeViews(false);
-        SearchParams.ValSelConf intValConf;
-        Function<Model, IntValueSelector> intValSel;
-        SearchParams.VarSelConf intVarConf;
-        BiFunction<IntVar[], IntValueSelector, AbstractStrategy<IntVar>> intVarSel;
-        switch (searchID) {
-            case 0:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.DOMWDEG, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                if (reliableness.containsKey(worker)) {
-                    manager.add(worker);
-                }
-                break;
-            case 1:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.CHS, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                if (reliableness.containsKey(worker)) {
-                    manager.add(worker);
-                }
-                break;
-            case 2:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.DOMWDEG_CACD, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                if (reliableness.containsKey(worker)) {
-                    manager.add(worker);
-                }
-                break;
-            case 3:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.FRBA, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                if (reliableness.containsKey(worker)) {
-                    manager.add(worker);
-                }
-                break;
-            case 4:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.ACTIVITY, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                break;
-            case 5:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.DOMWDEG_CACD, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                break;
-            case 6:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.DOMWDEG, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                if (reliableness.containsKey(worker)) {
-                    manager.add(worker);
-                }
-                break;
-            case 7:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.FRBA, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 2));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                break;
-            default:
-                intValConf = new SearchParams.ValSelConf(
-                        SearchParams.ValueSelection.MIN, opt, 16, true);
-                intValSel = intValConf.make();
-                intVarConf = new SearchParams.VarSelConf(
-                        SearchParams.VariableSelection.CHS, 32);
-                intVarSel = intVarConf.make();
-                bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
-                bb.setMetaStrategy(m -> Search.lastConflict(m, 1));
-                //TODO DEAL WITH SETVAR --> MINIZINC
-                break;
+        WorkerConf conf = WORKER_CONFS[Math.min(searchID, WORKER_CONFS.length - 1)];
+        Function<Model, IntValueSelector> intValSel = new SearchParams.ValSelConf(
+                SearchParams.ValueSelection.MIN, opt, 16, true).make();
+        BiFunction<IntVar[], IntValueSelector, AbstractStrategy<IntVar>> intVarSel = new SearchParams.VarSelConf(
+                conf.varSel(), 32).make();
+        bb.setIntVarStrategy((vars) -> intVarSel.apply(vars, intValSel.apply(worker)));
+        bb.setMetaStrategy(m -> Search.lastConflict(m, conf.lastConflict()));
+        //TODO DEAL WITH SETVAR --> MINIZINC
+        if (conf.shareNogoods() && reliableness.get(worker)) {
+            manager.add(worker);
         }
         bb.make(worker);
     }
@@ -577,17 +553,5 @@ public class ParallelPortfolio {
                 }
             }
         }
-    }
-
-    private synchronized AtomicBoolean getSolverTerminated() {
-        return solverTerminated;
-    }
-
-    private synchronized AtomicBoolean getSolutionFound() {
-        return solutionFound;
-    }
-
-    private synchronized AtomicInteger getSolverRunning() {
-        return solverRunning;
     }
 }

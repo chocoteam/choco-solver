@@ -7,7 +7,6 @@
 [![javadoc.io](https://javadoc.io/badge2/org.choco-solver/choco-solver/javadoc.io.svg)](https://javadoc.io/doc/org.choco-solver/choco-solver)
 
 ![Build](https://github.com/chocoteam/choco-solver/actions/workflows/maven-test.yml/badge.svg)
-[![codecov.io](https://codecov.io/github/chocoteam/choco-solver/coverage.svg?branch=master)](https://codecov.io/github/chocoteam/choco-solver?branch=master)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/f1bafa113f94486b96343d63782c0f7a)](https://www.codacy.com/gh/chocoteam/choco-solver/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=chocoteam/choco-solver&amp;utm_campaign=Badge_Grade)
 
 
@@ -17,7 +16,7 @@
 
 Choco-solver is an open-source Java library for Constraint Programming.
 
-Current stable version is 6.0.2 (06 Oct 2026).
+Current stable version is 6.0.3 (01 Dec 2026).
 
 Choco-solver comes with:
 - various type of variables (integer, boolean, set, graph and real),
@@ -59,7 +58,10 @@ solver.printStatistics();
 
 The [latest release](https://github.com/chocoteam/choco-solver/releases/latest) points to binaries and source code.
 
-You can get help on our [google group](https://groups.google.com/forum/#!forum/choco-solver).
+The user documentation and tutorials are on [choco-solver.org](https://choco-solver.org/docs/);
+their sources are in [docs/](docs/README.md). Contributors will find the developer guide in [docs/dev/](docs/dev/README.md).
+
+You can get help on our [Discord server](https://discord.gg/aH6zxa7e64).
 Most support requests are answered very fast.
 
 Use the [issue tracker](https://github.com/chocoteam/choco-solver/issues) here on GitHub to report issues.
@@ -97,8 +99,6 @@ Requirements:
 Choco-solver is available on [Maven Central Repository](http://search.maven.org/#search%7Cgav%7C1%7Cg%3A%22org.choco-solver%22%20AND%20a%3A%22choco-solver%22),
 or directly from the [latest release](https://github.com/chocoteam/choco-solver/releases/latest).
 
-[Snapshot releases](https://oss.sonatype.org/content/repositories/snapshots/org/choco-solver/choco-solver/) are also available for curious.
-
 In the following, we distinguish two usages of Choco:
 
 - as a standalone library: the jar file includes all required dependencies,
@@ -124,20 +124,8 @@ So you only have to edit your `pom.xml` to declare the following library depende
 <dependency>
    <groupId>org.choco-solver</groupId>
    <artifactId>choco-solver</artifactId>
-   <version>6.0.2</version>
+   <version>6.0.3</version>
 </dependency>
-```
-
-Note that if you want to test snapshot release, you should update your `pom.xml` with :
-
-```xml
-<repository>
-    <id>sonatype</id>
-    <url>https://oss.sonatype.org/content/repositories/snapshots/</url>
-    <snapshots>
-        <enabled>true</enabled>
-    </snapshots>
-</repository>
 ```
 
 ### As a stand-alone library ###
