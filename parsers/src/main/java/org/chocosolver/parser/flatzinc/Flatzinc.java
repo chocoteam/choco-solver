@@ -115,7 +115,7 @@ public class Flatzinc extends RegParser {
     @Override
     public void createSolver() {
         if (level.isLoggable(Level.COMPET)) {
-            System.out.printf("%% Choco-solver%s (6.0.2, 261006_17:18)\n", this.isLCG()? " with LCG" : "");
+            System.out.printf("%% Choco-solver%s (6.0.3, 261201_17:31)\n", this.isLCG()? " with LCG" : "");
         }
         super.createSolver();
         datas = new Datas[nb_cores];

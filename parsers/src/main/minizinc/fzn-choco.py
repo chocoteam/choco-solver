@@ -8,7 +8,7 @@ import os
 import sys
 
 # Last-resort location of the jar file (see find_jar_file)
-JAR_FILE='~/.m2/repository/org/choco-solver/choco-parsers/6.0.2/choco-parsers-6.0.2-light.jar'
+JAR_FILE='~/.m2/repository/org/choco-solver/choco-parsers/6.0.3/choco-parsers-6.0.3-light.jar'
 
 JVM_ARGS = '-server -Xss64M -Xms2G -Xmx8G -XX:NewSize=512M'
 LOG_LEVEL = 'COMPET'

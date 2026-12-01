@@ -4,7 +4,7 @@ Choco Solver ChangeLog
 This file is dedicated to sum up the new features added and bugs fixed in Choco-solver since the version, 4.0.0.
 **Note**: double-space is replaced by "\t" character on release process. Make sure the format is ok.
 
-NEXT MILESTONE
+6.0.3 - 01 Dec 2026
 ---------------------
 
 ### Major features:
@@ -72,6 +72,11 @@ NEXT MILESTONE
 - Faster lookup of the bound literals of an integer variable with lazy literals (`StrongBound`): a binary search on a sorted index replaces the walk of the chain from the lower bound, which was long on upper bound updates. The search is unchanged; about 10 % more nodes per second on some FlatZinc instances
 - **Breaking**: remove the weak chaining of the bound literals (`WeakBound`), which did not link the bound literals of a variable with each other, and the `ILazyBound` interface. The `intVarLazyLitWithWeakBounds` setting (`SettingsBuilder.setIntVarLazyLitWithWeakBounds(boolean)`, `Settings.enableIntVarLazyLitWithWeakBounds()`, options `--intVarLazyLitWithWeakBounds`, `--sat.intVarLazyLitWithWeakBounds` and `-ivllwwb`) is removed. It was off by default, so the default behaviour is unchanged
 - Fix an `UnsupportedOperationException` when a solution is found after a removal ("!=") decision, or a refuted assignment ("=") decision, on a bound of a bounded domain, e.g. with `FullyRandom`: the nogood excluding the solution asked for a "=" literal, which a bounded domain does not have. It now uses the equivalent bound literal
+- Fix `NullPointerException`s raised depending on the order in which the classes `Reason` and `MiniSat` were first loaded: their static initializations depended on each other
+
+#### Build, CI & Tooling
+- Snapshot versions are no longer published on Maven Central
+- Releases are made with a GitHub Action, and the website is deployed when a release tag is pushed
 
 #### Documentation
 - The user documentation and tutorials move from the website repository to `docs/` (imported by the website as a Hugo module), with tested Java and Python examples
@@ -87,6 +92,7 @@ See [milestone 6.0.3](https://github.com/chocoteam/choco-solver/milestone/44)
 
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Arthur Godet <arth.godet@gmail.com>
 - Jaehong Park <105151063+PHJ2000@users.noreply.github.com>
 
 
