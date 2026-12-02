@@ -9,6 +9,9 @@ NEXT MILESTONE
 
 ### Major features:
 
+#### Documentation
+- Add "Quick guides", shown first in the website menu: 28 short practical pages on modeling, solving and running Choco-solver (one point per page, with tested Java and Python examples and the common pitfalls)
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
