@@ -93,6 +93,10 @@ public class MiniSat implements SatFactory {
             .thenComparingDouble(Clause::getActivity);
     public static final Clause C_Undef = Clause.undef();
     static final Clause R_Undef = Reason.undef();
+    /**
+     * A copy of the conflict clause when it comes from a lazy reason, whose clause is shared.
+     */
+    private final ListClause lazyConfl = new ListClause();
     static final VarData VD_Undef = new VarData(R_Undef, -1, -1);
     public Clause confl = C_Undef;
 
@@ -573,14 +577,23 @@ public class MiniSat implements SatFactory {
     public void cEnqueue(int l, Reason r) {
         assert valueLit(l) != lTrue : l + " not true, reason is " + r;
         assert r != null : "reason is null for " + printLit(l);
-        assert isAssertingClause(this, r.getConflict()) : "the reason " + showReason(r) + " is not asserting under propagation";
+        assert isAssertingClause(this, r.getConflict(l)) : "the reason " + showReason(r) + " is not asserting under propagation";
         int v = var(l);
         if (valueLit(l) == lFalse) {
             if (r == R_Undef) {
                 // assert(decisionLevel() == 0);
                 confl = C_Fail; // todo: check
             } else {
-                confl = r.getConflict();
+                // 'l' is already false: this is a conflict, and its analysis starts from this clause,
+                // so the reason has to be explained now, even if it is lazy.
+                confl = r.getConflict(l);
+                if (r instanceof LazyReason) {
+                    // A lazy reason returns a clause shared by all the lazy reasons of the reason manager:
+                    // it would be overwritten if another lazy reason were explained before the analysis
+                    // (e.g. by the assertion of a later call to cEnqueue). Keep a copy as the conflict clause.
+                    lazyConfl.copyFrom(confl);
+                    confl = lazyConfl;
+                }
                 confl._s(0, l);
             }
             return;
@@ -1199,7 +1212,7 @@ public class MiniSat implements SatFactory {
 
     Clause getConfl(int p) {
         Reason r = reason(var(p));
-        return r.getConflict();
+        return r.getConflict(p);
     }
 
     Reason reason(int x) {
@@ -1215,7 +1228,8 @@ public class MiniSat implements SatFactory {
     }
 
     boolean locked(Clause c) {
-        Clause cr = getConfl(c._g(0));
+        // compare the reason itself, not its clause, so that a lazy reason is not explained here
+        Reason cr = reason(var(c._g(0)));
         return valueLit(c._g(0)) == lTrue
                 && cr != C_Undef
                 && cr == c;

@@ -82,6 +82,16 @@ public interface IReasonManager {
     Reason gather(Reason r, int p);
 
     /**
+     * Create a lazy reason: its literals will be computed by <i>explainer</i> only when the conflict analysis needs them.
+     *
+     * @param explainer the object that made the inference and that will explain it
+     * @param info      an integer, chosen by the explainer, to retrieve what is needed to explain the inference
+     * @return a lazy reason
+     * @see LazyExplainer#explain(int, int, TIntArrayList)
+     */
+    Reason lazy(LazyExplainer explainer, int info);
+
+    /**
      * @param environment the environment to use for stateful integer management (if needed by the manager implementation)
      * @param version     of the manager to create:
      *                    <ul>
@@ -114,6 +124,7 @@ public interface IReasonManager {
     }
 
     final class NoManager implements IReasonManager {
+        private final LazyReason.Pool lazies = new LazyReason.Pool(null);
 
         @Override
         public IndexBasedReason.ReasonClause getSharedIndexBasedClause() {
@@ -149,8 +160,15 @@ public interface IReasonManager {
         }
 
         @Override
+        public Reason lazy(LazyExplainer explainer, int info) {
+            return lazies.make(explainer, info);
+        }
+
+        @Override
         public Reason gather(Reason r, int p) {
-            if (r instanceof Clause) {
+            if (r instanceof LazyReason) {
+                return lazies.gather((LazyReason) r, p);
+            } else if (r instanceof Clause) {
                 Clause cl = (Clause) r;
                 int[] ps = new int[cl.size() + 1];
                 for (int i = 0; i < cl.size(); i++) {
@@ -193,6 +211,7 @@ public interface IReasonManager {
      */
     final class ReasonManager implements IndexBasedManager {
         private final IndexBasedReason.ReasonClause sharedClause = new IndexBasedReason.ReasonClause();
+        private final LazyReason.Pool lazies;
         private final IStateInt currentIndex;
         private final IStateInt currentReason;
         private int[] buffer = new int[1024];
@@ -201,6 +220,7 @@ public interface IReasonManager {
         public ReasonManager(IEnvironment environment) {
             this.currentIndex = environment.makeInt(0);
             this.currentReason = environment.makeInt(0);
+            this.lazies = new LazyReason.Pool(environment);
         }
 
         @Override
@@ -305,8 +325,15 @@ public interface IReasonManager {
         }
 
         @Override
+        public Reason lazy(LazyExplainer explainer, int info) {
+            return lazies.make(explainer, info);
+        }
+
+        @Override
         public Reason gather(Reason r, int p) {
-            if (r instanceof Clause) {
+            if (r instanceof LazyReason) {
+                return lazies.gather((LazyReason) r, p);
+            } else if (r instanceof Clause) {
                 Clause cl = (Clause) r;
                 int[] ps = new int[cl.size() + 1];
                 for (int i = 0; i < cl.size(); i++) {
@@ -342,6 +369,7 @@ public interface IReasonManager {
      */
     final class ReasonManagerChunk implements IndexBasedManager {
         private final IndexBasedReason.ReasonClause sharedClause = new IndexBasedReason.ReasonClause();
+        private final LazyReason.Pool lazies;
 
         private final int chunckShift;
         private final int chunkSize;
@@ -362,6 +390,7 @@ public interface IReasonManager {
             this.currentIndex = environment.makeInt(0);
             addChunk();
             this.currentReason = environment.makeInt(0);
+            this.lazies = new LazyReason.Pool(environment);
         }
 
         private void addChunk() {
@@ -551,8 +580,15 @@ public interface IReasonManager {
         }
 
         @Override
+        public Reason lazy(LazyExplainer explainer, int info) {
+            return lazies.make(explainer, info);
+        }
+
+        @Override
         public Reason gather(Reason r, int p) {
-            if (r instanceof Clause) {
+            if (r instanceof LazyReason) {
+                return lazies.gather((LazyReason) r, p);
+            } else if (r instanceof Clause) {
                 Clause cl = (Clause) r;
                 int[] ps = new int[cl.size() + 1];
                 for (int i = 0; i < cl.size(); i++) {

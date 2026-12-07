@@ -9,6 +9,9 @@ NEXT MILESTONE
 
 ### Major features:
 
+#### Lazy Clause Generation
+- Lazy explanations: a propagator can record an inference with `lazy(explainer, info)` instead of building its reason, and explain it in `LazyExplainer.explain(p, info, lits)` only when the conflict analysis needs it
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:

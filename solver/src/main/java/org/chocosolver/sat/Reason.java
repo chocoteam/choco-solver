@@ -50,6 +50,17 @@ public abstract class Reason {
     abstract Clause getConflict();
 
     /**
+     * Extract the conflict clause from the reason, for the literal <i>p</i>.
+     *
+     * @param p the literal explained by this reason
+     * @return a clause
+     * @implSpec by default, the literal is ignored and {@link #getConflict()} is returned
+     */
+    Clause getConflict(int p) {
+        return getConflict();
+    }
+
+    /**
      * A reason with a single literal
      */
     final static class Reason1 extends Reason {

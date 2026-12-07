@@ -12,6 +12,7 @@ import gnu.trove.list.array.TIntArrayList;
 import org.chocosolver.memory.structure.IOperation;
 import org.chocosolver.sat.IReasonManager;
 import org.chocosolver.sat.IndexBasedReason;
+import org.chocosolver.sat.LazyExplainer;
 import org.chocosolver.sat.Reason;
 import org.chocosolver.solver.ICause;
 import org.chocosolver.solver.Identity;
@@ -848,6 +849,11 @@ public abstract class Propagator<V extends Variable> implements ICause, Identity
     @Override
     public Reason gather(Reason r, int p) {
         return getReasonManager().gather(r, p);
+    }
+
+    @Override
+    public Reason lazy(LazyExplainer explainer, int info) {
+        return getReasonManager().lazy(explainer, info);
     }
 
     /**

@@ -88,6 +88,29 @@ In this case, the reason is based on the upper bound literals of $X$ and $Y$.
 The `lcg()` method returns `true` if the LCG framework is enabled.
 The `Reason.undef()` method creates an undefined reason object, which is used when the LCG framework is disabled.
 
+### How to explain lazily?
+
+Building a reason has a cost, paid at each modification, whereas only a few reasons are actually used by the conflict analysis.
+A propagator can instead record what it needs to explain a modification later, and build the explanation only when the conflict analysis asks for it.
+To do so, it implements `LazyExplainer` and passes a lazy reason to the modification:
+```java
+Reason r = lcg() ? this.lazy(this, info) : Reason.undef();
+Z.updateUpperBound(6, this, r);
+```
+where `info` is an integer chosen by the propagator, for instance an index in a structure that stores the state of the variables.
+During the conflict analysis, the explanation is built by:
+```java
+@Override
+public void explain(int p, int info, TIntArrayList lits) {
+    // append to 'lits' the literals explaining 'p', e.g. lits.add(X.getMaxLit());
+}
+```
+where `p` is the literal to explain and `lits` already contains a placeholder at index 0 for `p`.
+
+The explanation is built after the modification, possibly much later, when the domains may be smaller.
+It must therefore only use literals that were already true when the modification was made, and must not create new literals:
+in general, the propagator stores these literals (or what is needed to retrieve them) when it makes the modification.
+
 ### How to use literals?
 Literals are specific boolean variables that represent the state of a variable's domain.
 
