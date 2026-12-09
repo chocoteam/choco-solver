@@ -8,6 +8,8 @@ NEXT MILESTONE
 ---------------------
 
 ### Major features:
+- Add `Solution.exists(Variable)`: whether a solution is recorded and holds a value for the variable
+- `IntDomainLast` falls back to its default selector for variables without a value in the last solution (e.g., a partial solution set by hand), instead of throwing a `SolverException`
 
 ### Deprecated API (to be removed in next release):
 
@@ -15,6 +17,8 @@ NEXT MILESTONE
 See [milestone 6.1.0](https://github.com/chocoteam/choco-solver/milestone/45)
 
 #### Contributors to this release:
+- Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Jean-Guillaume Fages <jg.fages@cosling.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.1.0
