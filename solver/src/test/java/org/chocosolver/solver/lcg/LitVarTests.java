@@ -9,8 +9,11 @@ package org.chocosolver.solver.lcg;
 import org.chocosolver.sat.MiniSat;
 import org.chocosolver.solver.Cause;
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.Providers;
 import org.chocosolver.solver.SettingsBuilder;
+import org.chocosolver.solver.Solver;
 import org.chocosolver.solver.exception.ContradictionException;
+import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.impl.BitsetIntVarImpl;
@@ -22,7 +25,10 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 
 import static org.chocosolver.solver.variables.IntVar.*;
 
@@ -745,8 +751,9 @@ public class LitVarTests {
     }
 
     /**
-     * The SAT variable of a boolean view must keep the sign of its literal:
-     * e.g. [2.z = 0] with z a BoolVar is [z = 0], a negative literal.
+     * The literals of a boolean view must be consistent whatever the sign of the underlying
+     * literal: e.g. [2.z = 0] with z a BoolVar is [z = 0], a negative literal.
+     * The SAT variable of the view must also keep that sign.
      */
     @Test(groups = {"1s", "lcg"}, dataProvider = "affine")
     public void testBoolViewSatVarSign(int a, int b, int zl) {
@@ -758,10 +765,80 @@ public class LitVarTests {
         for (int vz = zl; vz <= zu; vz++) {
             int v = a * vz + b;
             String msg = "a=" + a + ", b=" + b + ", z in [" + zl + "," + zu + "], v=" + v;
-            BoolVar eq = model.isEq(y, v);
-            Assert.assertEquals(MiniSat.makeLiteral(eq.satVar()), eq.getLit(1, LR_EQ), "isEq: " + msg);
-            BoolVar geq = model.isGeq(y, v);
-            Assert.assertEquals(MiniSat.makeLiteral(geq.satVar()), geq.getLit(1, LR_EQ), "isGeq: " + msg);
+            assertBoolLitsConsistent(model.isEq(y, v), "isEq: " + msg);
+            assertBoolLitsConsistent(model.isGeq(y, v), "isGeq: " + msg);
         }
+    }
+
+    private static void assertBoolLitsConsistent(BoolVar b, String msg) {
+        int l1 = b.getLit(1, LR_EQ);
+        Assert.assertEquals(MiniSat.makeLiteral(b.satVar()), l1, msg);
+        Assert.assertEquals(b.getLit(0, LR_EQ), MiniSat.neg(l1), msg);
+        Assert.assertEquals(b.getLit(1, LR_NE), MiniSat.neg(l1), msg);
+        Assert.assertEquals(b.getLit(0, LR_NE), l1, msg);
+        Assert.assertEquals(b.getLit(1, LR_GE), l1, msg);
+        Assert.assertEquals(b.getLit(0, LR_LE), MiniSat.neg(l1), msg);
+        Assert.assertEquals(b.getLit(0, LR_GE), 1, msg);
+        Assert.assertEquals(b.getLit(1, LR_LE), 1, msg);
+    }
+
+    @Test(groups = {"1s", "lcg"})
+    public void testBoolViewLitSign() {
+        Model model = new Model(SettingsBuilder.init().setLCG(true));
+        IntVar z = model.intVar("z", 0, 1);
+        IntVar x = model.intVar("x", 0, 5);
+        BoolVar[] bs = {
+                model.isEq(model.intView(2, z, 0), 0),    // [z = 0]: negative literal
+                model.isGeq(model.intView(-1, x, 0), -2), // [x <= 2]: negative literal
+        };
+        for (BoolVar b : bs) {
+            int l1 = b.getLit(1, LR_EQ);
+            Assert.assertEquals(b.getLit(0, LR_EQ), MiniSat.neg(l1), b.toString());
+            Assert.assertEquals(b.getLit(1, LR_NE), MiniSat.neg(l1), b.toString());
+            Assert.assertEquals(b.getLit(0, LR_NE), l1, b.toString());
+            Assert.assertEquals(b.getLit(0, LR_LE), MiniSat.neg(l1), b.toString());
+        }
+    }
+
+    /**
+     * Small random models with isEq / isGeq over affine views (negative literals),
+     * combined with sum, clauses and arithm: same solutions with and without LCG.
+     */
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000,
+            dataProviderClass = Providers.class, dataProvider = "random")
+    @Providers.Arguments(values = {"100"})
+    public void testBoolViewsOverAffineViewsRandom(int seed) {
+        Set<String> withoutLcg = solveBoolViewsOverAffineViews(seed, false);
+        Set<String> withLcg = solveBoolViewsOverAffineViews(seed, true);
+        Assert.assertEquals(withLcg, withoutLcg, "seed=" + seed);
+    }
+
+    private static Set<String> solveBoolViewsOverAffineViews(int seed, boolean lcg) {
+        Random rnd = new Random(seed);
+        Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+        IntVar z = model.intVar("z", 0, 1);
+        IntVar x = model.intVar("x", 0, 5);
+        IntVar w = model.intVar("w", -2, 3);
+        IntVar[] views = {
+                model.intView(2, z, 0), model.intView(-2, z, 1),
+                model.intView(-1, x, 0), model.intView(-3, w, 2), model.intView(2, w, -1)
+        };
+        BoolVar[] bs = new BoolVar[4];
+        for (int i = 0; i < bs.length; i++) {
+            IntVar y = views[rnd.nextInt(views.length)];
+            int c = y.getLB() - 1 + rnd.nextInt(y.getUB() - y.getLB() + 3);
+            bs[i] = rnd.nextBoolean() ? model.isEq(y, c) : model.isGeq(y, c);
+        }
+        String[] ops = {"=", "<=", ">="};
+        model.sum(bs, ops[rnd.nextInt(ops.length)], rnd.nextInt(bs.length + 1)).post();
+        model.addClausesBoolOrArrayEqualTrue(new BoolVar[]{bs[rnd.nextInt(bs.length)], bs[rnd.nextInt(bs.length)]});
+        model.arithm(bs[rnd.nextInt(bs.length)], "<=", bs[rnd.nextInt(bs.length)]).post();
+        Solver solver = model.getSolver();
+        solver.setSearch(Search.inputOrderLBSearch(z, x, w));
+        Set<String> solutions = new HashSet<>();
+        while (solver.solve()) {
+            solutions.add(z.getValue() + "," + x.getValue() + "," + w.getValue());
+        }
+        return solutions;
     }
 }
