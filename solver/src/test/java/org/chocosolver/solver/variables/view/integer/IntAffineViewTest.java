@@ -9,6 +9,7 @@ package org.chocosolver.solver.variables.view.integer;
 import org.chocosolver.solver.Model;
 import org.chocosolver.solver.Providers;
 import org.chocosolver.solver.SettingsBuilder;
+import org.chocosolver.solver.Solver;
 import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.util.iterators.DisposableRangeIterator;
@@ -17,8 +18,12 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import static org.chocosolver.solver.search.strategy.Search.inputOrderLBSearch;
 import static org.testng.Assert.assertEquals;
@@ -229,6 +234,67 @@ public class IntAffineViewTest {
         };
         assertEquals(m.getSolver().getSolutionCount(), 2);
         assertEquals(m.getSolver().getFailCount(), 2);
+    }
+
+    @DataProvider(name = "equalityWithAffineView")
+    public Object[][] equalityWithAffineView() {
+        List<Object[]> args = new ArrayList<>();
+        for (boolean lcg : new boolean[]{true, false}) {
+            for (int a : new int[]{2, -2, 7, -1}) {
+                for (int b : new int[]{0, 1, -3}) {
+                    // z in [0,1] is a BoolVar, z in [-1,2] is not
+                    for (int zl : new int[]{0, -1}) {
+                        for (boolean allEqual : new boolean[]{false, true}) {
+                            for (boolean boundedX : new boolean[]{false, true}) {
+                                if (lcg && allEqual && boundedX) {
+                                    // not supported yet: allEqual is decomposed with isEq,
+                                    // which needs [x = v] literals, absent from a bounded domain
+                                    continue;
+                                }
+                                args.add(new Object[]{lcg, a, b, zl, allEqual, boundedX});
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return args.toArray(new Object[0][0]);
+    }
+
+    /**
+     * x = a.z + b, stated with arithm or allEqual on x and the view a.z + b, with z in [zl, zl + 2]
+     * when zl = -1, or z in [0, 1] (a BoolVar) when zl = 0.
+     * The domain of x contains values that the view cannot take (not of the form a.z + b),
+     * so, under LCG, filtering x requires literals of the view on such values.
+     * The solutions are compared with an exhaustive enumeration.
+     */
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "equalityWithAffineView")
+    public void testEqualityWithAffineView(boolean lcg, int a, int b, int zl, boolean allEqual, boolean boundedX) {
+        String msg = "lcg=" + lcg + ", a=" + a + ", b=" + b + ", zl=" + zl
+                + ", allEqual=" + allEqual + ", boundedX=" + boundedX;
+        int zu = zl == 0 ? 1 : 2;
+        int xl = Math.min(a * zl, a * zu) + b - 1;
+        int xu = Math.max(a * zl, a * zu) + b + 1;
+        Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+        IntVar x = model.intVar("x", xl, xu, boundedX);
+        IntVar z = model.intVar("z", zl, zu);
+        IntVar y = model.intView(a, z, b);
+        if (allEqual) {
+            model.allEqual(x, y).post();
+        } else {
+            model.arithm(x, "=", y).post();
+        }
+        Set<String> expected = new HashSet<>();
+        for (int vz = zl; vz <= zu; vz++) {
+            expected.add((a * vz + b) + "," + vz);
+        }
+        Set<String> actual = new HashSet<>();
+        Solver solver = model.getSolver();
+        while (solver.solve()) {
+            actual.add(x.getValue() + "," + z.getValue());
+        }
+        assertEquals(actual, expected, msg);
+        assertEquals(solver.getSolutionCount(), expected.size(), msg);
     }
 
     @Test(groups = "1s", timeOut = 60000)

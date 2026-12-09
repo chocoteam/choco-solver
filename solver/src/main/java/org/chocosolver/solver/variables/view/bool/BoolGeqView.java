@@ -176,14 +176,16 @@ public final class BoolGeqView<I extends IntVar> extends BoolIntView<I> {
             return type - 1 >> 1 & 1;  // true, false, false, true
         }
         switch (type) {
+            // the literal of [this = 1] may be negative (e.g. [2.z = 0] is [z = 0]):
+            // derive the others with neg (xor), not by adding or subtracting 1
             case LR_NE:
-                return var.getLit(cste, LR_GE) - val;
+                return var.getLit(cste, LR_GE) ^ val;
             case LR_EQ:
-                return var.getLit(cste, LR_GE) + val - 1;
+                return var.getLit(cste, LR_GE) ^ (1 - val);
             case LR_GE:
-                return val == 1 ? var.getLit(cste, LR_GE) + val - 1 : 1;
+                return val == 1 ? var.getLit(cste, LR_GE) : 1;
             case LR_LE:
-                return val == 0 ? var.getLit(cste, LR_GE) + val - 1 : 1;
+                return val == 0 ? MiniSat.neg(var.getLit(cste, LR_GE)) : 1;
             default:
                 throw new UnsupportedOperationException("BoolGeqView#getLit");
         }
@@ -212,7 +214,7 @@ public final class BoolGeqView<I extends IntVar> extends BoolIntView<I> {
      */
     public int satVar() {
         if (getModel().getSolver().isLCG()) {
-            return MiniSat.var(getLit(1, LR_EQ));
+            return MiniSat.signedVar(getLit(1, LR_EQ));
         }
         return super.satVar();
     }
