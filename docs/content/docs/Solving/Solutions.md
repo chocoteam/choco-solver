@@ -91,6 +91,17 @@ if (solution.exists()) {
 }
 ```
 
+The `exists(var)` method checks, in addition, that the solution holds a value for `var`.
+This is useful with a partial solution (filled with `setIntVal(...)` for some variables only),
+or for a variable that was not stored or not instantiated when the solution was recorded:
+the getters (`getIntVal`, `getSetVal`, `getRealBounds`) throw an exception in that case.
+
+```java
+if (solution.exists(x)) {
+    int val = solution.getIntVal(x);
+}
+```
+
 ### Restoring model state
 
 The `restore()` method restores the model to the state captured by a solution. This is useful when you want to return to a previously found solution state:
