@@ -21,6 +21,9 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.chocosolver.solver.variables.IntVar.*;
 
 /**
@@ -677,6 +680,88 @@ public class LitVarTests {
                 Assert.assertEquals(x.getLit(v - 1, LR_LE), MiniSat.neg(lit));
             }
             Assert.assertEquals(sat.valueLit(x.getLit(x.getUB(), LR_LE)), MiniSat.lTrue);
+        }
+    }
+
+    @Test(groups = {"1s", "lcg"})
+    public void testSignedVar() {
+        for (int v = 0; v < 10; v++) {
+            int pos = MiniSat.makeLiteral(v, true);
+            int neg = MiniSat.neg(pos);
+            Assert.assertEquals(MiniSat.signedVar(pos), v);
+            Assert.assertEquals(MiniSat.signedVar(neg), -v - 1);
+            Assert.assertEquals(MiniSat.makeLiteral(MiniSat.signedVar(pos)), pos);
+            Assert.assertEquals(MiniSat.makeLiteral(MiniSat.signedVar(neg)), neg);
+        }
+    }
+
+    @DataProvider(name = "affine")
+    public Object[][] affine() {
+        List<Object[]> args = new ArrayList<>();
+        for (int a : new int[]{1, -1, 2, -2, 3, -3, 7}) {
+            for (int b : new int[]{0, 1, -3}) {
+                for (int zl : new int[]{0, -2}) {
+                    args.add(new Object[]{a, b, zl});
+                }
+            }
+        }
+        return args.toArray(new Object[0][0]);
+    }
+
+    /**
+     * Literals of y = a.z + b, compared with the literals of z computed independently.
+     * z in [0, 1] (a BoolVar) when zl = 0, z in [-2, 2] otherwise.
+     */
+    @Test(groups = {"1s", "lcg"}, dataProvider = "affine")
+    public void testIntAffineViewLit(int a, int b, int zl) {
+        Model model = new Model("LCG testIntAffineViewLit",
+                SettingsBuilder.init().setLCG(true));
+        int zu = zl == 0 ? 1 : 2;
+        IntVar z = model.intVar("z", zl, zu);
+        IntVar y = model.intView(a, z, b);
+        int lo = Math.min(a * zl, a * zu) + b - Math.abs(a) - 1;
+        int hi = Math.max(a * zl, a * zu) + b + Math.abs(a) + 1;
+        for (int v = lo; v <= hi; v++) {
+            String msg = "a=" + a + ", b=" + b + ", z in [" + zl + "," + zu + "], v=" + v;
+            int d = v - b;
+            if (d % a != 0) {
+                // y can never be equal to v
+                Assert.assertEquals(y.getLit(v, LR_EQ), 0, msg);
+                Assert.assertEquals(y.getLit(v, LR_NE), 1, msg);
+            } else {
+                Assert.assertEquals(y.getLit(v, LR_EQ), z.getLit(d / a, LR_EQ), msg);
+                Assert.assertEquals(y.getLit(v, LR_NE), z.getLit(d / a, LR_NE), msg);
+            }
+            if (a > 0) {
+                // a.z >= d <=> z >= ceil(d / a) ; a.z <= d <=> z <= floor(d / a)
+                Assert.assertEquals(y.getLit(v, LR_GE), z.getLit(-Math.floorDiv(-d, a), LR_GE), msg);
+                Assert.assertEquals(y.getLit(v, LR_LE), z.getLit(Math.floorDiv(d, a), LR_LE), msg);
+            } else {
+                // a.z >= d <=> z <= floor(d / a) ; a.z <= d <=> z >= ceil(d / a)
+                Assert.assertEquals(y.getLit(v, LR_GE), z.getLit(Math.floorDiv(d, a), LR_LE), msg);
+                Assert.assertEquals(y.getLit(v, LR_LE), z.getLit(-Math.floorDiv(-d, a), LR_GE), msg);
+            }
+        }
+    }
+
+    /**
+     * The SAT variable of a boolean view must keep the sign of its literal:
+     * e.g. [2.z = 0] with z a BoolVar is [z = 0], a negative literal.
+     */
+    @Test(groups = {"1s", "lcg"}, dataProvider = "affine")
+    public void testBoolViewSatVarSign(int a, int b, int zl) {
+        Model model = new Model("LCG testBoolViewSatVarSign",
+                SettingsBuilder.init().setLCG(true));
+        int zu = zl == 0 ? 1 : 2;
+        IntVar z = model.intVar("z", zl, zu);
+        IntVar y = model.intView(a, z, b);
+        for (int vz = zl; vz <= zu; vz++) {
+            int v = a * vz + b;
+            String msg = "a=" + a + ", b=" + b + ", z in [" + zl + "," + zu + "], v=" + v;
+            BoolVar eq = model.isEq(y, v);
+            Assert.assertEquals(MiniSat.makeLiteral(eq.satVar()), eq.getLit(1, LR_EQ), "isEq: " + msg);
+            BoolVar geq = model.isGeq(y, v);
+            Assert.assertEquals(MiniSat.makeLiteral(geq.satVar()), geq.getLit(1, LR_EQ), "isGeq: " + msg);
         }
     }
 }

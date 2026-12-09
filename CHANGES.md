@@ -11,6 +11,10 @@ NEXT MILESTONE
 - Add `Solution.exists(Variable)`: whether a solution is recorded and holds a value for the variable
 - `IntDomainLast` falls back to its default selector for variables without a value in the last solution (e.g., a partial solution set by hand), instead of throwing a `SolverException`
 
+#### Lazy Clause Generation
+- Fix affine views `a.x + b` with `|a| >= 2`: the literal of a value the view cannot take is now the constant false (`=`) or true (`!=`) literal, instead of throwing `SolverException: Check falseLit` (e.g., `arithm(x, "=", intView(2, z, 0))`) (#1290)
+- Fix `BoolEqView` and `BoolGeqView` losing the sign of their literal in `satVar()`, which made clauses built on them (e.g., the LCG decomposition of `allEqual`) wrong and led to wrong solutions (#1290)
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:

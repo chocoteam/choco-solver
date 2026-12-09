@@ -212,7 +212,7 @@ public final class BoolGeqView<I extends IntVar> extends BoolIntView<I> {
      */
     public int satVar() {
         if (getModel().getSolver().isLCG()) {
-            return MiniSat.var(getLit(1, LR_EQ));
+            return MiniSat.signedVar(getLit(1, LR_EQ));
         }
         return super.satVar();
     }
