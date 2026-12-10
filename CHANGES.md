@@ -11,6 +11,9 @@ NEXT MILESTONE
 - Add `Solution.exists(Variable)`: whether a solution is recorded and holds a value for the variable
 - `IntDomainLast` falls back to its default selector for variables without a value in the last solution (e.g., a partial solution set by hand), instead of throwing a `SolverException`
 
+#### Documentation
+- Add "Quick guides", shown first in the website menu: 28 short practical pages on modeling, solving and running Choco-solver (one point per page, with tested Java and Python examples and the common pitfalls)
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
