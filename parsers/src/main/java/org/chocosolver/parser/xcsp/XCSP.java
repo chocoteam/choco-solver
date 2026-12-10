@@ -71,7 +71,7 @@ public class XCSP extends RegParser {
     @Override
     public void createSolver() {
         if (level.isLoggable(Level.COMPET)) {
-            System.out.printf("c Choco-solver%s (6.0.3, 261201_17:31)\n", this.isLCG()? " with LCG" : "");
+            System.out.printf("c Choco-solver%s (6.0.4, 261210_16:51)\n", this.isLCG()? " with LCG" : "");
         }
         super.createSolver();
         String iname = Paths.get(instance).getFileName().toString();
