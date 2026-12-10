@@ -66,7 +66,7 @@ if [ "$DRY_RUN" = true ]; then
     echo "=== DRY-RUN: skipping deploy ==="
 else
     # Deploy BEFORE pushing to remote — if deployment fails, nothing is published
-    mvn -P centralDeploy javadoc:jar source:jar deploy -DskipTests central-publishing:publish \
+    mvn -P centralDeploy javadoc:jar source:jar deploy -DskipTests \
         || quit "Deployment failed — master and tag have NOT been pushed"
 fi
 
