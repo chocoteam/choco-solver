@@ -7,13 +7,18 @@
 package org.chocosolver.solver.search.loop.lns.neighbors;
 
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.Solver;
 import org.chocosolver.solver.exception.ContradictionException;
+import org.chocosolver.solver.search.limits.FailCounter;
 import org.chocosolver.solver.search.loop.lns.INeighborFactory;
+import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.variables.IntVar;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Tests of {@link ReversePropagationGuidedNeighborhood}.
@@ -39,5 +44,46 @@ public class ReversePropagationGuidedNeighborhoodTest {
         model.getEnvironment().worldPush();
         rpgn.fixSomeVariables();
         Assert.assertEquals(Arrays.stream(x).filter(IntVar::isInstantiated).count(), 10);
+    }
+
+    /**
+     * The candidate list and the measured reductions are reset at the beginning of each fragment,
+     * so that its first variable is chosen randomly (paper, Algorithm 3). They used to be kept
+     * from the previous fragment: on this problem, only 2 different neighborhoods were built
+     * and the LNS got stuck far from the optimum.
+     */
+    @Test(groups = "1s")
+    public void testNeighborhoodsAreDiverse() {
+        Model model = new Model();
+        int n = 40;
+        IntVar[] y = model.intVarArray("y", n, 0, 9);
+        for (int i = 0; i < n - 1; i++) {
+            model.arithm(y[i], "!=", y[i + 1]).post();
+        }
+        IntVar obj = model.intVar("obj", 0, 10 * n);
+        model.sum(y, "=", obj).post();
+        model.setObjective(Model.MAXIMIZE, obj);
+        Solver solver = model.getSolver();
+        solver.setSearch(Search.inputOrderLBSearch(y));
+        Set<String> relaxed = new HashSet<>();
+        ReversePropagationGuidedNeighborhood rpgn = new ReversePropagationGuidedNeighborhood(y, 30, 10, 0L) {
+            @Override
+            public void fixSomeVariables() throws ContradictionException {
+                super.fixSomeVariables();
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < n; i++) {
+                    if (!y[i].isInstantiated()) {
+                        sb.append(i).append(',');
+                    }
+                }
+                relaxed.add(sb.toString());
+            }
+        };
+        solver.setLNS(rpgn, new FailCounter(model, 100));
+        solver.limitRestart(500);
+        while (solver.solve()) {
+            // improve
+        }
+        Assert.assertTrue(relaxed.size() > 20, "distinct neighborhoods: " + relaxed.size());
     }
 }
