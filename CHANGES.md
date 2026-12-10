@@ -11,6 +11,10 @@ NEXT MILESTONE
 - Add `Solution.exists(Variable)`: whether a solution is recorded and holds a value for the variable
 - `IntDomainLast` falls back to its default selector for variables without a value in the last solution (e.g., a partial solution set by hand), instead of throwing a `SolverException`
 
+#### Search
+- `PropagationGuidedNeighborhood` now follows "Propagation Guided Large Neighborhood Search" (Perron, Shaw and Furnon, CP 2004) (#647): the size of the search space is the sum of the base-2 logarithms of the domain sizes, as in `ReversePropagationGuidedNeighborhood` (it was initialized with base-2 logarithms but updated with natural ones), the effect of a freeze on a variable is the difference of the logarithms of its domain size before and after propagation, summed when the variable is affected again (it was the last absolute reduction), and each fragment starts with an empty candidate list. The default size of `INeighborFactory.propagationGuided` becomes 43 bits (2^43 is about e^30, its former size in natural logarithms). The protected field `all` is now a `double[]`. Neighborhoods, and thus LNS runs for a given seed, differ from previous versions
+- Fix `INeighborFactory.reversedPropagationGuided`: the neighborhood was built with a desired size of 0 (arguments in the order of a former constructor), so it froze every variable and LNS could never improve the solution. It now uses a desired size of 30 and a list size of 10, as `propagationGuided`
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:

@@ -66,7 +66,8 @@ public class INeighborFactory {
      * @return a propagation-guided neighborhood
      */
     public static IntNeighbor propagationGuided(long seed, IntVar... vars) {
-        return new PropagationGuidedNeighborhood(vars, 30, 10, seed);
+        // 43 bits: 2^43 is about e^30, the size used when this sum was in natural logarithms
+        return new PropagationGuidedNeighborhood(vars, 43, 10, seed);
     }
 
     /**
@@ -85,7 +86,7 @@ public class INeighborFactory {
      * @return a reverse propagation-guided neighborhood
      */
     public static IntNeighbor reversedPropagationGuided(long seed, IntVar... vars) {
-        return new ReversePropagationGuidedNeighborhood(vars, 0, 30, seed);
+        return new ReversePropagationGuidedNeighborhood(vars, 30, 10, seed);
     }
 
     /**
