@@ -112,7 +112,11 @@ public interface ISchedulingFactory extends ISelf<Model> {
             }
         }
         if (tasksToKeep.isEmpty()) {
-            return ref().arithm(capacity, ">=", 0);
+            final Constraint positive = ref().arithm(capacity, ">=", 0);
+            // no task consumes the resource, but start + duration = end must still hold for each task
+            final Propagator<?>[] relations = Arrays.stream(tasks).filter(p -> !p.isPassive()).toArray(Propagator[]::new);
+            return relations.length == 0 ? positive
+                    : Constraint.merge(ConstraintsName.CUMULATIVE, positive, new Constraint(ConstraintsName.CUMULATIVE, relations));
         }
         final Task[] keptTasks = new Task[tasksToKeep.size()];
         final IntVar[] keptHeights = new IntVar[tasksToKeep.size()];
