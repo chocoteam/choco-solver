@@ -15,17 +15,20 @@ The format is deduced from the file extension
 (`.xml` or `.lzma` for XCSP3, `.cnf` for DIMACS, `.mps` for MPS, `.fzn` for FlatZinc):
 
 ```sh
-java -jar /path/to/choco-solver-X.Y.Z-light.jar [<options>] <file>
+java -jar /path/to/choco-solver-X.Y.Z-light.jar <file> [<options>]
 ```
+
+The options come **after** the file. With `java -jar`, options placed before the file are rejected;
+with the explicit entry points below, a Boolean option placed just before the file would read the file name as its value.
 
 Each format can also be called explicitly. The command line to parse and solve XCSP3 files is the following:
 ```sh
-java -cp /path/to/choco-solver-X.Y.Z-light.jar org.chocosolver.parser.xcsp.ChocoXCSP [<options>] <file>
+java -cp /path/to/choco-solver-X.Y.Z-light.jar org.chocosolver.parser.xcsp.ChocoXCSP <file> [<options>]
 ```
 
 The command line to parse and solve DIMACS files is the following:
 ```sh
-java -cp /path/to/choco-solver-X.Y.Z-light.jar org.chocosolver.parser.dimacs.ChocoDIMACS [<options>] <file>
+java -cp /path/to/choco-solver-X.Y.Z-light.jar org.chocosolver.parser.dimacs.ChocoDIMACS <file> [<options>]
 ```
 
 To have an up-to-date lists of options, you can run the command with the `-h` option.

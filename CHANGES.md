@@ -4,6 +4,35 @@ Choco Solver ChangeLog
 This file is dedicated to sum up the new features added and bugs fixed in Choco-solver since the version, 4.0.0.
 **Note**: double-space is replaced by "\t" character on release process. Make sure the format is ok.
 
+6.0.4 - 10 Dec 2026
+---------------------
+
+### Major features:
+- Add `Solution.exists(Variable)`: whether a solution is recorded and holds a value for the variable
+- `IntDomainLast` falls back to its default selector for variables without a value in the last solution (e.g., a partial solution set by hand), instead of throwing a `SolverException`
+
+#### Documentation
+- Add "Quick guides", shown first in the website menu: 28 short practical pages on modeling, solving and running Choco-solver (one point per page, with tested Java and Python examples and the common pitfalls)
+
+### Deprecated API (to be removed in next release):
+
+### Other closed issues and pull requests:
+See [milestone 6.0.4](https://github.com/chocoteam/choco-solver/milestone/45)
+
+- Fix affine views `a.x + b` with `|a| >= 2`: the literal of a value the view cannot take is now the constant false (`=`) or true (`!=`) literal, instead of throwing `SolverException: Check falseLit` (e.g., `arithm(x, "=", intView(2, z, 0))`) (#1290)
+- Fix `BoolEqView` and `BoolGeqView` over a negative literal (e.g., `isEq(intView(2, z, 0), 0)` is `[z = 0]`, or any view with a negative coefficient): `satVar()` lost the sign, and `getLit()` returned literals of another variable for `[b = 0]`, `[b != 1]` and `[b <= 0]`, leading to wrong clauses and explanations, hence errors ("reason ... is not asserting") or wrong solutions (#1290)
+- `cumulative`: without LCG, the profile no longer records the data only needed by LCG explanations (LST/ECT of the tasks and the tasks of each profile point), which slowed down the propagation since 6.0.3
+- `cumulative`: when no task can consume the resource, the relations start + duration = end of the tasks are kept, instead of leaving the end variables free (e.g., solutions found many times with `diffN` and boxes of width 0) (#1295)
+- XCSP3: `noOverlap` in one dimension with `zeroIgnored="false"` no longer ignores the tasks of length 0, which gave wrong solutions (#1294)
+- XCSP3: `noOverlap` in two dimensions with variable lengths accepts `zeroIgnored="false"` (#1295)
+
+#### Contributors to this release:
+- Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Jean-Guillaume Fages <jg.fages@cosling.com>
+
+
+**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.0.4
+
 6.0.3 - 01 Dec 2026
 ---------------------
 

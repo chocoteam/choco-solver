@@ -1311,6 +1311,18 @@ public class MiniSat implements SatFactory {
         return (l >> 1);
     }
 
+    /**
+     * Returns the signed variable of a given literal, that is, the inverse of
+     * {@link #makeLiteral(int)}: a positive literal gives its variable <i>v</i>,
+     * a negative literal gives <i>-(v + 1)</i> (the encoding of <i>&not;v</i>).
+     *
+     * @param l a literal
+     * @return its signed variable
+     */
+    public static int signedVar(int l) {
+        return sgn(l) ? var(l) : -var(l) - 1;
+    }
+
     static int makeBoolean(boolean b) {
         return (b ? lTrue : lFalse);
     }
