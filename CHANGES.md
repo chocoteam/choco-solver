@@ -17,7 +17,7 @@ NEXT MILESTONE
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
-See [milestone 6.1.0](https://github.com/chocoteam/choco-solver/milestone/45)
+See [milestone 6.0.4](https://github.com/chocoteam/choco-solver/milestone/45)
 
 - Fix affine views `a.x + b` with `|a| >= 2`: the literal of a value the view cannot take is now the constant false (`=`) or true (`!=`) literal, instead of throwing `SolverException: Check falseLit` (e.g., `arithm(x, "=", intView(2, z, 0))`) (#1290)
 - Fix `BoolEqView` and `BoolGeqView` over a negative literal (e.g., `isEq(intView(2, z, 0), 0)` is `[z = 0]`, or any view with a negative coefficient): `satVar()` lost the sign, and `getLit()` returned literals of another variable for `[b = 0]`, `[b != 1]` and `[b <= 0]`, leading to wrong clauses and explanations, hence errors ("reason ... is not asserting") or wrong solutions (#1290)
@@ -31,7 +31,7 @@ See [milestone 6.1.0](https://github.com/chocoteam/choco-solver/milestone/45)
 - Jean-Guillaume Fages <jg.fages@cosling.com>
 
 
-**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.1.0
+**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.0.4
 
 6.0.3 - 01 Dec 2026
 ---------------------
