@@ -35,7 +35,7 @@ public interface IOutputFactory extends ISelf<Solver> {
      * Default welcome message
      */
     String WELCOME_MESSAGE =
-        "** Choco 6.0.3 (2026-12) : Constraint Programming Solver, Copyright (c) 1999-2026";
+        "** Choco 6.0.4 (2026-12) : Constraint Programming Solver, Copyright (c) 1999-2026";
 
     /**
      * Print the version message.

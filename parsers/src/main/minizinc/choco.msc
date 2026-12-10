@@ -2,7 +2,7 @@
   "id": "org.choco.choco",
   "name": "Choco-solver",
   "description": "Choco FlatZinc executable",
-  "version": "6.0.3",
+  "version": "6.0.4",
   "mznlib": "mzn_lib/",
   "executable": "fzn-choco.sh",
   "tags": ["cp","int"],
