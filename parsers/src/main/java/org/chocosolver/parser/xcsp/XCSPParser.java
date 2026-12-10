@@ -1790,6 +1790,9 @@ public class XCSPParser implements XCallbacks2 {
                 model.intVarArray(origins.length, 1, 1),
                 model.intVar(1)
         ).post();
+        if (!zeroIgnored && IntStream.of(lengths).anyMatch(l -> l == 0)) {
+            noOverlapOfZeroLengthTasks(vars(origins), IntStream.of(lengths).mapToObj(model::intVar).toArray(IntVar[]::new));
+        }
     }
 
     @Override
@@ -1802,6 +1805,26 @@ public class XCSPParser implements XCallbacks2 {
                 model.intVarArray(origins.length, 1, 1),
                 model.intVar(1)
         ).post();
+        IntVar[] ls = vars(lengths);
+        if (!zeroIgnored && Arrays.stream(ls).anyMatch(l -> l.getLB() <= 0)) {
+            noOverlapOfZeroLengthTasks(vars(origins), ls);
+        }
+    }
+
+    /**
+     * The cumulative constraint posted for a noOverlap in one dimension ignores the tasks of length 0.
+     * With zeroIgnored="false", such a task must not start strictly inside another task:
+     * a diffN on a single row, which does not ignore the boxes of width 0, ensures it.
+     *
+     * @param origins the origins of the tasks
+     * @param lengths the lengths of the tasks
+     */
+    private void noOverlapOfZeroLengthTasks(IntVar[] origins, IntVar[] lengths) {
+        IntVar[] zeros = new IntVar[origins.length];
+        IntVar[] ones = new IntVar[origins.length];
+        Arrays.fill(zeros, model.intVar(0));
+        Arrays.fill(ones, model.intVar(1));
+        model.diffN(origins, zeros, lengths, ones, false).post();
     }
 
     @Override
@@ -1819,7 +1842,7 @@ public class XCSPParser implements XCallbacks2 {
 
     @Override
     public void buildCtrNoOverlap(String id, XVariables.XVarInteger[][] origins, XVariables.XVarInteger[][] lengths, boolean zeroIgnored) {
-        if (origins[0].length == 2 && zeroIgnored) {
+        if (origins[0].length == 2) {
             IntVar[] X = Arrays.stream(origins).map(o -> var(o[0])).toArray(IntVar[]::new);
             IntVar[] Y = Arrays.stream(origins).map(o -> var(o[1])).toArray(IntVar[]::new);
             IntVar[] W = Arrays.stream(lengths).map(l -> var(l[0])).toArray(IntVar[]::new);
@@ -1832,17 +1855,13 @@ public class XCSPParser implements XCallbacks2 {
 
     @Override
     public void buildCtrNoOverlap(String id, XVariables.XVarInteger[] xs, XVariables.XVarInteger[] ys, XVariables.XVarInteger[] lx, int[] ly, boolean zeroIgnored) {
-        if (zeroIgnored) {
-            model.diffN(
-                    vars(xs),
-                    vars(ys),
-                    vars(lx),
-                    IntStream.of(ly).mapToObj(l -> model.intVar(l)).toArray(IntVar[]::new),
-                    true
-            ).post();
-        } else {
-            XCallbacks2.super.buildCtrNoOverlap(id, xs, ys, lx, ly, zeroIgnored);
-        }
+        model.diffN(
+                vars(xs),
+                vars(ys),
+                vars(lx),
+                IntStream.of(ly).mapToObj(l -> model.intVar(l)).toArray(IntVar[]::new),
+                true
+        ).post();
     }
 
     @Override
