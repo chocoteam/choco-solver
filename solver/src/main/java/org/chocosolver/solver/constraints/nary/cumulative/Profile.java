@@ -117,13 +117,16 @@ public class Profile {
         idx++;
         min = Integer.MAX_VALUE;
         max = Integer.MIN_VALUE;
+        final boolean lcg = tasks[0].getStart().getModel().getSolver().isLCG();
         for (int i = activeTasks.nextSetBit(0); i != -1; i = activeTasks.nextSetBit(i + 1)) {
-            copyLST[i] = tasks[i].getLst();
-            copyECT[i] = tasks[i].getEct();
+            if (lcg) {
+                copyLST[i] = tasks[i].getLst();
+                copyECT[i] = tasks[i].getEct();
+            }
             min = Math.min(min, tasks[i].getEst());
             max = Math.max(max, tasks[i].getLct());
         }
-        if (!tasks[0].getStart().getModel().getSolver().isLCG()
+        if (!lcg
                 && max - min < activeTasks.cardinality() * activeTasks.cardinality()) {
             buildProfileNaive(tasks, tasksHeights, activeTasks);
         } else {
@@ -160,7 +163,9 @@ public class Profile {
                 }
                 if (lcg || h != heights[idx - 1]) {
                     heights[idx] = h;
-                    indexesTask[idx].clear();
+                    if (lcg) {
+                        indexesTask[idx].clear();
+                    }
                     idx++;
                 }
                 assert h >= 0;

@@ -18,6 +18,7 @@ See [milestone 6.1.0](https://github.com/chocoteam/choco-solver/milestone/45)
 
 - Fix affine views `a.x + b` with `|a| >= 2`: the literal of a value the view cannot take is now the constant false (`=`) or true (`!=`) literal, instead of throwing `SolverException: Check falseLit` (e.g., `arithm(x, "=", intView(2, z, 0))`) (#1290)
 - Fix `BoolEqView` and `BoolGeqView` over a negative literal (e.g., `isEq(intView(2, z, 0), 0)` is `[z = 0]`, or any view with a negative coefficient): `satVar()` lost the sign, and `getLit()` returned literals of another variable for `[b = 0]`, `[b != 1]` and `[b <= 0]`, leading to wrong clauses and explanations, hence errors ("reason ... is not asserting") or wrong solutions (#1290)
+- `cumulative`: without LCG, the profile no longer records the data only needed by LCG explanations (LST/ECT of the tasks and the tasks of each profile point), which slowed down the propagation since 6.0.3
 
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
