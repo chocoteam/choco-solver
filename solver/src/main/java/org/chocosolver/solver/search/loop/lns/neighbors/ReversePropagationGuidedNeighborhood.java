@@ -127,7 +127,8 @@ public class ReversePropagationGuidedNeighborhood extends IntNeighbor {
 
     /**
      * Creates a fragment by freezing variables based on reverse propagation guidance.
-     * Initially, all variables are considered frozen (part of the fragment).
+     * Initially, all variables are considered frozen (part of the fragment), and the
+     * candidate list and the measured reductions are reset.
      * The method iteratively removes variables from the fragment until the desired size
      * is reached or a contradiction is detected.
      * <p>
@@ -140,6 +141,8 @@ public class ReversePropagationGuidedNeighborhood extends IntNeighbor {
     public void fixSomeVariables() throws ContradictionException {
         logSum = 0;
         size = desiredSize * epsilon;
+        Arrays.fill(all, 0);
+        candidates.clear(); // the first variable of a fragment is chosen randomly
         fragment.set(0, n); // all variables are frozen
         try {
             update();
