@@ -154,6 +154,37 @@ public class PropCompactTable extends Propagator<IntVar> {
     }
 
     /**
+     * Name of the model hook storing, in a <code>long[1]</code>, the estimated memory in bytes
+     * of the compact tables selected by default.
+     */
+    public static final String MEMORY_HOOK = "compactTableMemory";
+
+    /**
+     * Estimates the memory, in bytes, allocated by a compact-table propagator over <i>vars</i> and <i>tuples</i>.
+     * The estimation mirrors {@link #computeSupports(Tuples)}: one bitset of <i>ceil(T/64)</i> words per value,
+     * twice for short tuples, plus the reversible bitset of the current table.
+     *
+     * @param vars   scope
+     * @param tuples list of tuples
+     * @return the estimated memory footprint in bytes, saturated at {@link Long#MAX_VALUE}
+     */
+    public static long estimateMemory(IntVar[] vars, Tuples tuples) {
+        long nWords = (tuples.nbTuples() + 63L) / 64L;
+        long perValue = 16L + 8L * nWords; // header of a long[] and its words
+        long bytes = nWords * 44L; // reversible words, index and mask of the current table
+        for (IntVar var : vars) {
+            long range = var.getRange();
+            long rows = range > 256 && range >= 1.1 * var.getDomainSize() ? var.getDomainSize() : range;
+            long supports = rows * perValue * (tuples.allowUniversalValue() ? 2L : 1L);
+            bytes += supports + 4L * range; // supports and residues
+            if (bytes < 0) {
+                return Long.MAX_VALUE;
+            }
+        }
+        return bytes;
+    }
+
+    /**
      * Create a propagator for table constraint Only for feasible Tuples
      *
      * @param vars   scope

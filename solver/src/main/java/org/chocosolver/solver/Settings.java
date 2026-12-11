@@ -202,7 +202,7 @@ public class Settings {
     }
 
     /**
-     * @return maximum estimated size, in MB, of the table to use compact table representation
+     * @return maximum estimated size, in MB, of all the compact tables of a model (beyond, tables use STR2+)
      */
     public long getMaxSizeInMBToUseCompactTable() {
         return maxSizeInMBToUseCompactTable;

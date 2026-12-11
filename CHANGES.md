@@ -14,6 +14,8 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- `table(vars, tuples)`: `maxSizeInMBToUseCompactTable` is now a memory budget shared by all the compact-table propagators of a model (default 1,024 MB), computed exactly; beyond it, STR2+ is used. Models with many tables (e.g., AircraftAssemblyLine) no longer run out of memory
+
 #### Contributors to this release:
 
 

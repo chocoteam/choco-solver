@@ -643,8 +643,7 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * @param var2 second variable
      */
     default Constraint table(IntVar var1, IntVar var2, Tuples tuples) {
-        String algo = "CT";
-        return table(var1, var2, tuples, algo);
+        return table(var1, var2, tuples, defaultTableAlgorithm(new IntVar[]{var1, var2}, tuples));
     }
 
     /**
@@ -2972,7 +2971,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * Creates a table constraint specifying that the sequence of variables 'vars'
      * must belong to the list of tuples (or must NOT belong in case of infeasible tuples)
      * <p>
-     * Default configuration is "CT" if memory consumption is not too high, "STR2+" otherwise.
+     * Default configuration is "CT" as long as the compact tables of the model fit in the memory budget,
+     * "STR2+" otherwise.
      *
      * @param vars   variables forming the tuples
      * @param tuples the relation between the variables (list of allowed/forbidden tuples)
@@ -2980,18 +2980,32 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * @see org.chocosolver.solver.SettingsBuilder#setMaxSizeInMBToUseCompactTable(int)
      */
     default Constraint table(IntVar[] vars, Tuples tuples) {
-        String algo = "CT";
-        long estimatedMem = 0;
-          long maxMem = ref().getSettings().getMaxSizeInMBToUseCompactTable();
-        for (int i = 0; i < vars.length && tuples.isFeasible(); i++) {
-            // on word encoded 64 bits on a long (of 64 bits)
-            estimatedMem += ((tuples.nbTuples() / 64L) * vars[i].getRange()) * 64 / 1024 / 1024; // in MB
-            if (estimatedMem < 0 || estimatedMem > maxMem) {
-                algo = "STR2+";
-                break;
-            }
+        return table(vars, tuples, defaultTableAlgorithm(vars, tuples));
+    }
+
+    /**
+     * Selects "CT" while the estimated memory of all the compact tables created so far in the model,
+     * this one included, fits in {@link org.chocosolver.solver.Settings#getMaxSizeInMBToUseCompactTable()},
+     * "STR2+" otherwise.
+     * Tables with forbidden tuples always use "CT" but their memory is accounted.
+     *
+     * @param vars   variables forming the tuples
+     * @param tuples the relation between the variables
+     * @return the name of the algorithm to use
+     */
+    private String defaultTableAlgorithm(IntVar[] vars, Tuples tuples) {
+        long[] used = (long[]) ref().getHook(PropCompactTable.MEMORY_HOOK);
+        if (used == null) {
+            used = new long[1];
+            ref().addHook(PropCompactTable.MEMORY_HOOK, used);
         }
-        return table(vars, tuples, algo);
+        long budget = ref().getSettings().getMaxSizeInMBToUseCompactTable() * 1024L * 1024L;
+        long estimated = PropCompactTable.estimateMemory(vars, tuples);
+        if (tuples.isFeasible() && (budget < 0 || estimated > budget - used[0])) {
+            return "STR2+";
+        }
+        used[0] += Math.min(estimated, Long.MAX_VALUE - used[0]);
+        return "CT";
     }
 
     /**
@@ -3047,7 +3061,7 @@ public interface IIntConstraintFactory extends ISelf<Model> {
                 case "GAC3rm":
                     return table(vars[0], vars[1], tuples, "AC3rm");
                 default:
-                    return table(vars[0], vars[1], tuples);
+                    return table(vars[0], vars[1], tuples, "CT");
             }
         }
         if (algo.endsWith("+") && !tuples.isFeasible()) {
