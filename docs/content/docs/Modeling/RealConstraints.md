@@ -148,7 +148,29 @@ All double values in the array must be different and sorted in increasing order.
 
 A scalar product where coefficients are double values can be defined over a set of integer variables and/or real variables.
 Available operators are `"=", ">=", "<="`.
+This constraint does not require Ibex.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/RealConstraints" "scalar" >}}
+{{< /tabpane >}}
+
+Coefficients and bound are rounded to doubles: for instance, $0.1 + 0.2 \neq 0.3$ with doubles.
+So the constraint is satisfied up to a tolerance $\epsilon$:
+- `"="`: $b - \epsilon \leq \sum_i c_i \cdot x_i \leq b + \epsilon$,
+- `"<="`: $\sum_i c_i \cdot x_i \leq b + \epsilon$,
+- `">="`: $\sum_i c_i \cdot x_i \geq b - \epsilon$.
+
+By default, $\epsilon$ is 0 when a real variable is involved, since its domain absorbs the rounding errors,
+and the precision of the model (`model.getPrecision()`, $10^{-4}$ by default) otherwise.
+It can also be given explicitly as last argument.
+The filtering never removes a value that satisfies the constraint.
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/RealConstraints" "scalarTolerance" >}}
+{{< /tabpane >}}
+
+The result of a scalar product over integer variables can also be a real variable:
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/RealConstraints" "scalarResult" >}}
 {{< /tabpane >}}
