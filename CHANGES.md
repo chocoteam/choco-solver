@@ -75,7 +75,7 @@ NEXT MILESTONE
   selector. Listeners survive `Solver.reset()` and a new learner, and cost nothing when there is none.
   Add `MiniSat.variableOf(int)`, the variable a SAT variable is a literal of (`null` for a literal internal to the SAT solver).
   The literals that replace unreliable ones in a learnt clause are now bumped as well
-- `scalar(Variable[], double[], String, double)`: linear constraint with double coefficients, without Ibex, rewritten. It is now satisfied up to a tolerance (0 when a `RealVar` is involved, the precision of the model otherwise) and filters with outward rounding; it previously lost solutions as soon as a coefficient was not exactly representable (e.g., `0.1 * x + 0.2 * y = 0.3` had no solution). Only `"="`, `"<="` and `">="` are accepted, other operators were silently handled as `"="` and now throw a `SolverException`
+- `scalar(Variable[], double[], String, double)`: linear constraint with double coefficients, without Ibex, rewritten. It is now satisfied up to a tolerance (0 when a `RealVar` is involved, the precision of the model otherwise) and filters with outward rounding; it previously lost solutions as soon as a coefficient was not exactly representable (e.g., `0.1 * x + 0.2 * y = 0.3` had no solution). Only `"="`, `"<="` and `">="` are accepted, other operators were silently handled as `"="` and now throw a `SolverException`, as a NaN bound does. An empty sum is 0: the constraint is then either true or false
 - Add `scalar(Variable[], double[], String, double, double epsilon)`, with an explicit tolerance, and `scalar(IntVar[], double[], String, RealVar)`, whose result is a real variable
 
 #### Parsers

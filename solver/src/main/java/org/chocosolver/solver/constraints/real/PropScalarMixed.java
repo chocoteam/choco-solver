@@ -120,20 +120,7 @@ public class PropScalarMixed extends Propagator<Variable> {
      */
     public PropScalarMixed(Variable[] variables, double[] coeffs, Operator o, double b, double epsilon) {
         super(variables, PropagatorPriority.LINEAR, false);
-        if (variables.length != coeffs.length) {
-            throw new SolverException("PropScalarMixed requires as many coefficients as variables");
-        }
-        if (o != Operator.EQ && o != Operator.LE && o != Operator.GE) {
-            throw new SolverException("PropScalarMixed only accepts the operators =, <= and >=, not " + o);
-        }
-        if (!(epsilon >= 0) || Double.isInfinite(epsilon)) {
-            throw new SolverException("PropScalarMixed requires a finite tolerance, positive or null");
-        }
-        for (double coeff : coeffs) {
-            if (!Double.isFinite(coeff)) {
-                throw new SolverException("PropScalarMixed requires finite coefficients");
-            }
-        }
+        checkArguments(variables.length, coeffs, o, b, epsilon);
         this.l = vars.length;
         this.c = coeffs.clone();
         this.o = o;
@@ -150,13 +137,66 @@ public class PropScalarMixed extends Propagator<Variable> {
     }
 
     /**
+     * Checks the arguments of a scalar product SUM(c_i * x_i) o b with a tolerance epsilon.
+     *
+     * @param nbVars  number of variables
+     * @param coeffs  list of coefficients
+     * @param o       operator, one of EQ, LE and GE
+     * @param b       bound to respect, not NaN
+     * @param epsilon tolerance, finite and positive or null
+     * @throws SolverException if an argument is not valid
+     */
+    public static void checkArguments(int nbVars, double[] coeffs, Operator o, double b, double epsilon) {
+        if (nbVars != coeffs.length) {
+            throw new SolverException("PropScalarMixed requires as many coefficients as variables");
+        }
+        if (o != Operator.EQ && o != Operator.LE && o != Operator.GE) {
+            throw new SolverException("PropScalarMixed only accepts the operators =, <= and >=, not " + o);
+        }
+        if (Double.isNaN(b)) {
+            throw new SolverException("PropScalarMixed requires a bound that is a number");
+        }
+        if (!(epsilon >= 0) || Double.isInfinite(epsilon)) {
+            throw new SolverException("PropScalarMixed requires a finite tolerance, positive or null");
+        }
+        for (double coeff : coeffs) {
+            if (!Double.isFinite(coeff)) {
+                throw new SolverException("PropScalarMixed requires finite coefficients");
+            }
+        }
+    }
+
+    /**
+     * Whether an empty sum, that is 0, satisfies 0 o b with a tolerance epsilon.
+     *
+     * @param o       operator, one of EQ, LE and GE
+     * @param b       bound to respect
+     * @param epsilon tolerance
+     * @return true if 0 o b holds, up to epsilon
+     */
+    public static boolean isSatisfiedByEmptySum(Operator o, double b, double epsilon) {
+        switch (o) {
+            case LE:
+                return 0 <= b + epsilon;
+            case GE:
+                return 0 >= b - epsilon;
+            default:
+                return b - epsilon <= 0 && 0 <= b + epsilon;
+        }
+    }
+
+    /**
      * The default tolerance: 0 when a real variable is involved, since its domain absorbs
      * the rounding errors, the precision of the model otherwise.
      *
-     * @param variables list of variables
+     * @param variables list of variables, not empty
      * @return the default tolerance
+     * @throws SolverException if there is no variable
      */
     public static double defaultEpsilon(Variable[] variables) {
+        if (variables.length == 0) {
+            throw new SolverException("PropScalarMixed requires at least one variable");
+        }
         if (Arrays.stream(variables).anyMatch(VariableUtils::isReal)) {
             return 0.;
         }

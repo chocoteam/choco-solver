@@ -145,6 +145,50 @@ public class PropScalarMixedTest {
         m.scalar(new Variable[]{x}, new double[]{0.5}, "!=", 1);
     }
 
+    @Test(groups = "1s", timeOut = 60000, expectedExceptions = SolverException.class)
+    public void testNaNBoundIsRejected() {
+        Model m = new Model();
+        IntVar x = m.intVar("x", 0, 5);
+        m.scalar(new Variable[]{x}, new double[]{0.5}, "=", Double.NaN);
+    }
+
+    @Test(groups = "1s", timeOut = 60000, expectedExceptions = SolverException.class)
+    public void testNaNBoundIsRejectedWithEpsilon() {
+        Model m = new Model();
+        IntVar x = m.intVar("x", 0, 5);
+        m.scalar(new Variable[]{x}, new double[]{0.5}, "<=", Double.NaN, 0.1);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testEmptySum() {
+        // the sum is 0, compared with the bound up to the tolerance (the precision of the model by default)
+        Object[][] cases = {
+                {"=", 0., true}, {"=", 1e-5, true}, {"=", 1e-3, false}, {"=", -1e-3, false},
+                {"<=", -1e-5, true}, {"<=", -1e-3, false}, {"<=", 1., true},
+                {">=", 1e-5, true}, {">=", 1e-3, false}, {">=", -1., true},
+        };
+        for (Object[] cas : cases) {
+            Model m = new Model();
+            m.scalar(new Variable[0], new double[0], (String) cas[0], (double) cas[1]).post();
+            Assert.assertEquals(m.getSolver().solve(), (boolean) cas[2], Arrays.toString(cas));
+        }
+        Model m = new Model();
+        m.scalar(new Variable[0], new double[0], "=", 0.5, 0.5).post();
+        Assert.assertTrue(m.getSolver().solve());
+    }
+
+    @Test(groups = "1s", timeOut = 60000, expectedExceptions = SolverException.class)
+    public void testEmptySumChecksArguments() {
+        Model m = new Model();
+        m.scalar(new Variable[0], new double[0], "!=", 0.);
+    }
+
+    @Test(groups = "1s", timeOut = 60000, expectedExceptions = SolverException.class)
+    public void testEmptyVarsWithCoefficients() {
+        Model m = new Model();
+        m.scalar(new Variable[0], new double[]{1.}, "=", 0.);
+    }
+
     private static double randomCoefficient(Random rnd) {
         double c;
         do {
