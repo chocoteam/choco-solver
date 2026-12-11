@@ -90,18 +90,19 @@ public interface IRealConstraintFactory extends ISelf<Model> {
      * the precision of the model (see {@link Model#getPrecision()}) otherwise.
      * For instance, with integer variables x and y, 0.1 * x + 0.2 * y = 0.3 accepts x = y = 1,
      * although 0.1 + 0.2 != 0.3 with doubles.
+     * With no variable, the sum is 0 and the constraint is either true or false.
      * This constraint does not rely on Ibex.
 	 *
 	 * @param vars     a collection of variable (RealVar, IntVar, BoolVar are accepted)
 	 * @param coeffs   a collection of double, for which |vars|=|coeffs|
 	 * @param op an operator in {"=", "&lt;=", "&gt;="}
-	 * @param bound   a double
+	 * @param bound   a double, not NaN
 	 * @return a scalar constraint
 	 * @see #scalar(Variable[], double[], String, double, double)
 	 */
 	default Constraint scalar(Variable[] vars, double[] coeffs, String op, double bound){
-		return new Constraint(ConstraintsName.MIXEDSCALAR,
-				new PropScalarMixed(vars, coeffs, Operator.get(op), bound));
+		double epsilon = vars.length == 0 ? ref().getPrecision() : PropScalarMixed.defaultEpsilon(vars);
+		return scalar(vars, coeffs, op, bound, epsilon);
 	}
 
 	/**
@@ -112,18 +113,26 @@ public interface IRealConstraintFactory extends ISelf<Model> {
      *     <li>"&lt;=": Sum(vars[i]*coeffs[i]) &le; bound + epsilon,</li>
      *     <li>"&gt;=": Sum(vars[i]*coeffs[i]) &ge; bound - epsilon.</li>
      * </ul>
+     * With no variable, the sum is 0 and the constraint is either true or false.
      * This constraint does not rely on Ibex.
 	 *
 	 * @param vars     a collection of variable (RealVar, IntVar, BoolVar are accepted)
 	 * @param coeffs   a collection of double, for which |vars|=|coeffs|
 	 * @param op an operator in {"=", "&lt;=", "&gt;="}
-	 * @param bound   a double
+	 * @param bound   a double, not NaN
 	 * @param epsilon the tolerance, positive or null
 	 * @return a scalar constraint
 	 */
 	default Constraint scalar(Variable[] vars, double[] coeffs, String op, double bound, double epsilon){
+		Operator o = Operator.get(op);
+		if (vars.length == 0) {
+			// the sum is 0
+			PropScalarMixed.checkArguments(0, coeffs, o, bound, epsilon);
+			return PropScalarMixed.isSatisfiedByEmptySum(o, bound, epsilon) ?
+					ref().trueConstraint() : ref().falseConstraint();
+		}
 		return new Constraint(ConstraintsName.MIXEDSCALAR,
-				new PropScalarMixed(vars, coeffs, Operator.get(op), bound, epsilon));
+				new PropScalarMixed(vars, coeffs, o, bound, epsilon));
 	}
 
 	/**
