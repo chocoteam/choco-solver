@@ -14,6 +14,9 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- `times(X, Y, Z)`: fix the propagator used when the bounds of `X * Y` overflow an int (`PropTimesNaiveWithLong`); when `Z` excluded 0 and `Y` was strictly positive or strictly negative, `X` and `Y` were not filtered by division
+- `times(X, Y, Z)`: when the bounds of `X * Y` overflow an int, the entailment check computed the product with int arithmetic (e.g., `65536 * 65536 = 0` was satisfied), which lost solutions when the constraint was reified and misled the solution checker
+
 #### Contributors to this release:
 
 

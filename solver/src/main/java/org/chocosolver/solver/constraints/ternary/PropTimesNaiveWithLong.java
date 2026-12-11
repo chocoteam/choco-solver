@@ -57,7 +57,7 @@ public class PropTimesNaiveWithLong extends Propagator<IntVar> {
     @Override
     public final ESat isEntailed() {
         if (isCompletelyInstantiated()) {
-            return ESat.eval(v0.getValue() * v1.getValue() == v2.getValue());
+            return ESat.eval((long) v0.getValue() * v1.getValue() == v2.getValue());
         }
         return ESat.UNDEFINED;
     }
@@ -71,18 +71,17 @@ public class PropTimesNaiveWithLong extends Propagator<IntVar> {
             max = MAX;
             return var.updateLowerBound(min, this, explain(1 - vidx, 2))
                     | var.updateUpperBound(max, this, explain(1 - vidx, 2));
-        } else if (a > 0 || b < 0) {
-            if (c == 0 && d == 0) // case 2
-                fails(); // TODO: could be more precise, for explanation purpose
-            else if (c < 0 && d > 0) { // case 3
-                max = Math.max(Math.abs(a), Math.abs(b));
-                min = -max;
-                return var.updateLowerBound(min, this, explain(1 - vidx, 2))
-                        | var.updateUpperBound(max, this, explain(1 - vidx, 2));
-            } else if (c == 0) // case 4 a
-                return div(vidx, a, b, 1, d);
-            else if (d == 0) // case 4 b
-                return div(vidx, a, b, c, -1);
+        } else if (c == 0 && d == 0) { // case 2
+            fails(explain(1 - vidx, 2));
+        } else if (c < 0 && d > 0) { // case 3
+            max = Math.max(Math.abs(a), Math.abs(b));
+            min = -max;
+            return var.updateLowerBound(min, this, explain(1 - vidx, 2))
+                    | var.updateUpperBound(max, this, explain(1 - vidx, 2));
+        } else if (c == 0 && (a > 0 || b < 0)) { // case 4 a
+            return div(vidx, a, b, 1, d);
+        } else if (c != 0 && d == 0 && (a > 0 || b < 0)) { // case 4 b
+            return div(vidx, a, b, c, -1);
         } else { // if (c > 0 || d < 0) { // case 5
             long ceilAC = ceilDiv(a, c);
             long ceilAD = ceilDiv(a, d);
