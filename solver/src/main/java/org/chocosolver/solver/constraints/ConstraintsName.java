@@ -62,6 +62,8 @@ public class ConstraintsName {
 
     public static final String CLAUSESINTCHANNELING = "CLAUSESINTCHANNELING";
 
+    public static final String CNF = "CNF";
+
     public static final String CIRCUIT = "CIRCUIT";
 
     public static final String CLAUSECONSTRAINT = "CLAUSECONSTRAINT";

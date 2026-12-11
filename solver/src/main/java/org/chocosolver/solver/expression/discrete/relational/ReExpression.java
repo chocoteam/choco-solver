@@ -13,6 +13,7 @@ import org.chocosolver.solver.constraints.extension.TuplesFactory;
 import org.chocosolver.solver.expression.discrete.arithmetic.ArExpression;
 import org.chocosolver.solver.expression.discrete.arithmetic.IfArExpression;
 import org.chocosolver.solver.expression.discrete.logical.BiLoExpression;
+import org.chocosolver.solver.expression.discrete.logical.CNF;
 import org.chocosolver.solver.expression.discrete.logical.LoExpression;
 import org.chocosolver.solver.expression.discrete.logical.NaLoExpression;
 import org.chocosolver.solver.expression.discrete.logical.UnLoExpression;
@@ -38,6 +39,10 @@ import java.util.stream.IntStream;
 public interface ReExpression extends ArExpression {
     int MAX_SAMPLING_SIZE = 1000;
     double FEASIBILITY_THRESHOLD = 0.9;
+    /**
+     * Maximum domain size of the variable of an expression to compute its {@link #unaryBoolVar()}
+     */
+    int MAX_UNARY_DOMAIN_SIZE = 1 << 16;
 
     /**
      * List of available operator for relational expression
@@ -125,6 +130,91 @@ public interface ReExpression extends ArExpression {
      * If necessary, it creates intermediary variable and posts intermediary constraints
      */
     BoolVar boolVar();
+
+    /**
+     * @return <i>true</i> if this expression compares two linear expressions, and so can be decomposed
+     * into a single scalar constraint, without intermediary variable
+     */
+    default boolean isLinear() {
+        return false;
+    }
+
+    /**
+     * @param op a relational operator
+     * @return the corresponding operator of a scalar constraint
+     */
+    static org.chocosolver.solver.constraints.Operator scalarOperator(Operator op) {
+        return op == Operator.NE ? org.chocosolver.solver.constraints.Operator.NQ
+                : org.chocosolver.solver.constraints.Operator.valueOf(op.name());
+    }
+
+    /**
+     * When this expression depends on a single variable <i>x</i>, whose domain size is at most
+     * {@link #MAX_UNARY_DOMAIN_SIZE}, returns a BoolVar <i>b</i> such that <i>b = 1</i> iff <i>x</i> takes
+     * one of the values satisfying the expression, without any intermediary variable:
+     * a constant, a view (when the values form a prefix or a suffix of the domain, or all but one value of it)
+     * or a reified membership constraint, shared by the expressions of the model with the same variable and values.
+     *
+     * @return such a BoolVar, or <i>null</i> if this expression does not depend on a single variable
+     * or if its domain is too large
+     */
+    default BoolVar unaryBoolVar() {
+        HashSet<IntVar> avars = new LinkedHashSet<>();
+        extractVar(avars);
+        if (avars.size() != 1) {
+            return null;
+        }
+        IntVar x = avars.iterator().next();
+        if (x.getDomainSize() > MAX_UNARY_DOMAIN_SIZE) {
+            return null;
+        }
+        Map<IntVar, Integer> map = Map.of(x, 0);
+        int[] values = new int[1];
+        int[] sat = new int[x.getDomainSize()];
+        int nsat = 0, unsat = 0, changes = 0;
+        boolean prev = false, first = true;
+        for (int v = x.getLB(); v <= x.getUB(); v = x.nextValue(v)) {
+            values[0] = v;
+            boolean b = beval(values, map);
+            if (b) {
+                sat[nsat++] = v;
+            } else {
+                unsat = v;
+            }
+            if (!first && b != prev) {
+                changes++;
+            }
+            prev = b;
+            first = false;
+        }
+        Model model = x.getModel();
+        int size = x.getDomainSize();
+        if (nsat == 0) {
+            return model.boolVar(false);
+        } else if (nsat == size) {
+            return model.boolVar(true);
+        } else if (nsat == 1) {
+            return model.isEq(x, sat[0]);
+        } else if (nsat == size - 1) {
+            return model.isNeq(x, unsat);
+        } else if (changes == 1) {
+            // the satisfying values form either a prefix or a suffix of the domain
+            return sat[0] == x.getLB() ? model.isLeq(x, sat[nsat - 1]) : model.isGeq(x, sat[0]);
+        }
+        // the same membership may appear in many expressions: it is shared
+        int[] in = java.util.Arrays.copyOf(sat, nsat);
+        @SuppressWarnings("unchecked")
+        Map<UnaryKey, BoolVar> cache = (Map<UnaryKey, BoolVar>) model.getHook(UnaryKey.HOOK);
+        if (cache == null) {
+            cache = new java.util.HashMap<>();
+            model.addHook(UnaryKey.HOOK, cache);
+        }
+        return cache.computeIfAbsent(new UnaryKey(x.getId(), in), k -> {
+            BoolVar b = model.boolVar(model.generateName("IN_exp_"));
+            model.member(x, in).reifyWith(b);
+            return b;
+        });
+    }
 
     @Override
     default IntVar intVar() {
@@ -227,6 +317,11 @@ public interface ReExpression extends ArExpression {
         extractVar(avars);
         IntVar[] uvars = avars.stream().sorted().toArray(IntVar[]::new);
         if (this instanceof LoExpression) {
+            // a logical expression over literals is turned into clauses, if there are not too many
+            Constraint cnf = CNF.toConstraint(this, CNF.MAX_CLAUSES);
+            if (cnf != null) {
+                return cnf;
+            }
             LoExpression exp = (LoExpression) this;
             if (exp.getOperator() == LoExpression.Operator.OR
                     && this.maxDepth() == 3) {
@@ -250,12 +345,19 @@ public interface ReExpression extends ArExpression {
                 }
             }
         }
+        if (isLinear()) {
+            // a single scalar constraint, without intermediary variable
+            return decompose();
+        }
         int card = (int) VariableUtils.domainCardinality(uvars);
         Map<IntVar, Integer> map = IntStream.range(0, uvars.length).boxed().collect(Collectors.toMap(i -> uvars[i], i -> i));
         double s = TuplesFactory.sample(Math.min(card, MAX_SAMPLING_SIZE), new Random(uvars[0].getModel().getSeed()), values -> beval(values, map), uvars);
 
-        if (card <= Math.pow(2, 19) && uvars.length <= 4 && s * card <= Math.pow(2, 16)) {
-            return extension("", s <= FEASIBILITY_THRESHOLD);
+        // the table stores either the allowed or the forbidden tuples
+        boolean feasible = s <= FEASIBILITY_THRESHOLD;
+        double nbTuples = (feasible ? s : 1 - s) * card;
+        if (card <= Math.pow(2, 19) && uvars.length <= 4 && nbTuples <= Math.pow(2, 16)) {
+            return extension("", feasible);
         } else {
             return decompose();
         }

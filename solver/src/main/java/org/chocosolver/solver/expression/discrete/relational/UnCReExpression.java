@@ -12,6 +12,7 @@ import org.chocosolver.solver.constraints.Constraint;
 import org.chocosolver.solver.exception.SolverException;
 import org.chocosolver.solver.expression.discrete.arithmetic.ArExpression;
 import org.chocosolver.solver.expression.discrete.arithmetic.BiArExpression;
+import org.chocosolver.solver.expression.discrete.arithmetic.LinearForm;
 import org.chocosolver.solver.expression.discrete.arithmetic.NaArExpression;
 import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
@@ -79,6 +80,9 @@ public class UnCReExpression implements ReExpression {
 
     @Override
     public BoolVar boolVar() {
+        if (me == null && (!e1.isExpressionLeaf())) {
+            me = unaryBoolVar();
+        }
         if (me == null) {
             IntVar v1 = e1.intVar();
             //me = model.boolVar(model.generateName(op+"_exp_"));
@@ -116,6 +120,22 @@ public class UnCReExpression implements ReExpression {
     @Override
     public ArExpression[] getExpressionChild() {
         return new ArExpression[]{e1};
+    }
+
+    @Override
+    public boolean isLinear() {
+        return LinearForm.ofDifference(e1, model.intVar(e2)) != null;
+    }
+
+    /**
+     * @return the scalar constraint equivalent to this expression when its expression is linear, <i>null</i> otherwise
+     */
+    private Constraint linear() {
+        LinearForm lf = LinearForm.ofDifference(e1, model.intVar(e2));
+        if (lf == null) {
+            return null;
+        }
+        return model.scalar(lf.vars, lf.coefs, ReExpression.scalarOperator(op).toString(), -lf.constant);
     }
 
     private static ArExpression.Operator detectOperator(ArExpression e) {
@@ -172,6 +192,10 @@ public class UnCReExpression implements ReExpression {
             }
             return model.scalar(vars, coefs, ope.toString(), e2);
         } else {
+            Constraint lin = linear();
+            if (lin != null) {
+                return lin;
+            }
             IntVar v1 = e1.intVar();
             Model model = v1.getModel();
             switch (op) {

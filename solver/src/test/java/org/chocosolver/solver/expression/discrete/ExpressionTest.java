@@ -9,6 +9,7 @@ package org.chocosolver.solver.expression.discrete;
 import org.chocosolver.solver.Model;
 import org.chocosolver.solver.Solution;
 import org.chocosolver.solver.Solver;
+import org.chocosolver.solver.constraints.Constraint;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.expression.discrete.arithmetic.ArExpression;
 import org.chocosolver.solver.expression.discrete.relational.ReExpression;
@@ -747,5 +748,192 @@ public class ExpressionTest {
             }
         }
         Assert.assertEquals(model.getSolver().findAllSolutions().size(), count);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testEmbodyNegativeTable() {
+        // |x - y| != 3 is almost always true: the forbidden tuples (598) fit in a table,
+        // the allowed ones (89 402) do not
+        Model model = new Model();
+        IntVar x = model.intVar("x", 0, 299);
+        IntVar y = model.intVar("y", 0, 299);
+        Constraint c = x.dist(y).ne(3).embody();
+        Assert.assertEquals(c.getPropagator(0).getClass().getSimpleName(), "PropCompactTableNeg");
+        c.post();
+        Assert.assertEquals(model.getSolver().streamSolutions().count(), 300 * 300 - 2 * 297);
+    }
+
+    private static long nbRealVars(Model model) {
+        return java.util.Arrays.stream(model.getVars())
+                .filter(v -> !org.chocosolver.util.tools.VariableUtils.isView(v)
+                        && !org.chocosolver.util.tools.VariableUtils.isConstant(v))
+                .count();
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "post")
+    public void testUnaryBoolVarCoprime(int p) {
+        // x mod 2 != 0 or y mod 2 != 0: each side only depends on one variable
+        Model model = new Model();
+        IntVar x = model.intVar("x", 1, 60);
+        IntVar y = model.intVar("y", 1, 60);
+        eval(model, x.mod(2).ne(0).or(y.mod(2).ne(0)), p, 60 * 60 - 30 * 30);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testUnaryBoolVarNoIntermediaryVariable() {
+        Model model = new Model();
+        IntVar x = model.intVar("x", 1, 60);
+        IntVar y = model.intVar("y", 1, 60);
+        long before = nbRealVars(model);
+        x.mod(2).ne(0).or(y.mod(2).ne(0)).decompose().post();
+        Assert.assertEquals(nbRealVars(model), before + 2); // the two reified memberships, no mod variable
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testUnaryBoolVarShared() {
+        // x mod 2 != 0 appears in both expressions: its reified membership is created once
+        Model model = new Model();
+        IntVar x = model.intVar("x", 1, 60);
+        IntVar y = model.intVar("y", 1, 60);
+        IntVar z = model.intVar("z", 1, 60);
+        long before = nbRealVars(model);
+        x.mod(2).ne(0).or(y.mod(2).ne(0)).decompose().post();
+        x.mod(2).ne(0).or(z.mod(2).ne(0)).decompose().post();
+        Assert.assertEquals(nbRealVars(model), before + 3);
+        Assert.assertEquals(model.getSolver().streamSolutions().count(), 30L * 60 * 60 + 30L * 30 * 30);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testUnaryBoolVarShapes() {
+        Model model = new Model();
+        IntVar x = model.intVar("x", 0, 9);
+        // constants
+        Assert.assertTrue(x.mul(2).ge(0).boolVar().isInstantiatedTo(1));
+        Assert.assertTrue(x.mul(2).gt(18).boolVar().isInstantiatedTo(0));
+        // views
+        long before = nbRealVars(model);
+        BoolVar prefix = x.mul(2).le(10).boolVar(); // x <= 5
+        BoolVar suffix = x.mul(3).ge(10).boolVar(); // x >= 4
+        BoolVar single = x.sqr().eq(16).boolVar(); // x = 4
+        BoolVar allButOne = x.sqr().ne(16).boolVar(); // x != 4
+        Assert.assertEquals(nbRealVars(model), before);
+        // reified membership
+        BoolVar even = x.mod(2).eq(0).boolVar();
+        Assert.assertEquals(nbRealVars(model), before + 1);
+        Solver solver = model.getSolver();
+        while (solver.solve()) {
+            int v = x.getValue();
+            Assert.assertEquals(prefix.getValue(), v <= 5 ? 1 : 0, "prefix " + v);
+            Assert.assertEquals(suffix.getValue(), v >= 4 ? 1 : 0, "suffix " + v);
+            Assert.assertEquals(single.getValue(), v == 4 ? 1 : 0, "single " + v);
+            Assert.assertEquals(allButOne.getValue(), v != 4 ? 1 : 0, "allButOne " + v);
+            Assert.assertEquals(even.getValue(), v % 2 == 0 ? 1 : 0, "even " + v);
+        }
+        Assert.assertEquals(solver.getSolutionCount(), 10);
+    }
+
+    private static long bruteForce(IntVar[] vars, java.util.function.Predicate<int[]> p) {
+        long n = 0;
+        int[] t = new int[vars.length];
+        for (int i = 0; i < t.length; i++) t[i] = vars[i].getLB();
+        while (true) {
+            if (p.test(t)) n++;
+            int k = t.length - 1;
+            while (k >= 0 && t[k] == vars[k].getUB()) {
+                t[k] = vars[k].getLB();
+                k--;
+            }
+            if (k < 0) return n;
+            t[k]++;
+        }
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testCnfWarOrPeace() {
+        // x = 1 or (y = 2 and (z = 3 or w = 4) and (z = 0 or w = 0)): 3 clauses, no intermediary variable
+        Model model = new Model();
+        IntVar[] v = model.intVarArray("v", 4, 0, 4);
+        long before = nbRealVars(model);
+        Constraint c = v[0].eq(1).or(v[1].eq(2).and(v[2].eq(3).or(v[3].eq(4)), v[2].eq(0).or(v[3].eq(0)))).embody();
+        Assert.assertEquals(c.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        Assert.assertEquals(c.getPropagators().length, 3);
+        Assert.assertEquals(nbRealVars(model), before);
+        c.post();
+        Assert.assertEquals(model.getSolver().streamSolutions().count(),
+                bruteForce(v, t -> t[0] == 1 || (t[1] == 2 && (t[2] == 3 || t[3] == 4) && (t[2] == 0 || t[3] == 0))));
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testCnfImpIffXorNot() {
+        Model model = new Model();
+        IntVar[] v = model.intVarArray("v", 3, 0, 5);
+        // RoomMate: x > 3 -> y < 2
+        Constraint c1 = v[0].gt(3).imp(v[1].lt(2)).embody();
+        // not(y = 1 <-> z mod 2 = 0), z mod 2 = 0 being an unary literal
+        Constraint c2 = v[1].eq(1).iff(v[2].mod(2).eq(0)).not().embody();
+        // x = 0 xor z >= 4
+        Constraint c3 = v[0].eq(0).xor(v[2].ge(4)).embody();
+        Assert.assertEquals(c1.getPropagators().length, 1); // a single clause
+        Assert.assertEquals(c2.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        Assert.assertEquals(c3.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        Assert.assertEquals(nbRealVars(model), 3 + 1); // the variables and the reified membership of z mod 2 = 0
+        c1.post();
+        c2.post();
+        c3.post();
+        Assert.assertEquals(model.getSolver().streamSolutions().count(),
+                bruteForce(v, t -> (t[0] <= 3 || t[1] < 2) && ((t[1] == 1) != (t[2] % 2 == 0)) && ((t[0] == 0) != (t[2] >= 4))));
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testCnfTooManyClauses() {
+        // (a1 and b1) or ... or (a7 and b7) needs 2^7 = 128 clauses
+        Model model = new Model();
+        BoolVar[] a = model.boolVarArray("a", 7);
+        BoolVar[] b = model.boolVarArray("b", 7);
+        ReExpression[] ands = IntStream.range(0, 7).mapToObj(i -> a[i].and(b[i])).toArray(ReExpression[]::new);
+        ReExpression e = ands[0].or(java.util.Arrays.copyOfRange(ands, 1, 7));
+        Assert.assertNull(org.chocosolver.solver.expression.discrete.logical.CNF.toConstraint(e, 64));
+        Assert.assertNotNull(org.chocosolver.solver.expression.discrete.logical.CNF.toConstraint(e, 128));
+        e.embody().post();
+        Assert.assertEquals(model.getSolver().streamSolutions().count(), (1L << 14) - (long) Math.pow(3, 7));
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testEmbodyLinear() {
+        // AverageAvoiding: 2.z != x + y is a scalar constraint, neither a table nor intermediary variables
+        Model model = new Model();
+        IntVar[] v = model.intVarArray("v", 3, 0, 44);
+        long before = nbRealVars(model);
+        Constraint c = v[2].mul(2).ne(v[0].add(v[1])).embody();
+        Assert.assertNotEquals(c.getName(), org.chocosolver.solver.constraints.ConstraintsName.TABLE);
+        Assert.assertEquals(nbRealVars(model), before);
+        c.post();
+        Assert.assertEquals(model.getSolver().streamSolutions().count(), bruteForce(v, t -> 2 * t[2] != t[0] + t[1]));
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testLinearForm() {
+        Model model = new Model();
+        IntVar x = model.intVar("x", 0, 9);
+        IntVar y = model.intVar("y", 0, 9);
+        // 3.(x - 2) + y.2 - (x + 1) = 2.x + 2.y - 7
+        org.chocosolver.solver.expression.discrete.arithmetic.LinearForm lf =
+                org.chocosolver.solver.expression.discrete.arithmetic.LinearForm.ofDifference(
+                        x.sub(2).mul(3).add(y.mul(model.intVar(2))), x.add(1));
+        Assert.assertNotNull(lf);
+        Assert.assertEquals(lf.vars, new IntVar[]{x, y});
+        Assert.assertEquals(lf.coefs, new int[]{2, 2});
+        Assert.assertEquals(lf.constant, -7);
+        // with primitive constants (CarpetCutting)
+        org.chocosolver.solver.expression.discrete.arithmetic.LinearForm lp =
+                org.chocosolver.solver.expression.discrete.arithmetic.LinearForm.ofDifference(
+                        x.add(new ArExpression.IntPrimitive(3, model)), y.mul(new ArExpression.IntPrimitive(2, model)));
+        Assert.assertNotNull(lp);
+        Assert.assertEquals(lp.coefs, new int[]{1, -2});
+        Assert.assertEquals(lp.constant, 3);
+        // not linear
+        Assert.assertNull(org.chocosolver.solver.expression.discrete.arithmetic.LinearForm.ofDifference(x.mul(y), y));
+        // no variable left
+        Assert.assertNull(org.chocosolver.solver.expression.discrete.arithmetic.LinearForm.ofDifference(x.add(1), x));
     }
 }
