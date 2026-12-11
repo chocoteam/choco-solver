@@ -17,6 +17,8 @@ import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.RealVar;
 import org.chocosolver.solver.variables.Variable;
 
+import java.util.Arrays;
+
 /**
  * Interface to make constraints over RealVar
  *
@@ -78,17 +80,73 @@ public interface IRealConstraintFactory extends ISelf<Model> {
 
 	/**
 	 * Creates a linear equation constraint over RealVar, IntVar or BoolVar
-     * which ensures that Sum(vars[i]*coeffs[i]) op bound
+     * which ensures that Sum(vars[i]*coeffs[i]) op bound, with a tolerance epsilon:
+     * <ul>
+     *     <li>"=": bound - epsilon &le; Sum(vars[i]*coeffs[i]) &le; bound + epsilon,</li>
+     *     <li>"&lt;=": Sum(vars[i]*coeffs[i]) &le; bound + epsilon,</li>
+     *     <li>"&gt;=": Sum(vars[i]*coeffs[i]) &ge; bound - epsilon.</li>
+     * </ul>
+     * The tolerance is 0 when a real variable is involved (its domain absorbs the rounding errors),
+     * the precision of the model (see {@link Model#getPrecision()}) otherwise.
+     * For instance, with integer variables x and y, 0.1 * x + 0.2 * y = 0.3 accepts x = y = 1,
+     * although 0.1 + 0.2 != 0.3 with doubles.
+     * This constraint does not rely on Ibex.
 	 *
 	 * @param vars     a collection of variable (RealVar, IntVar, BoolVar are accepted)
 	 * @param coeffs   a collection of double, for which |vars|=|coeffs|
-	 * @param op an operator in {"=", ">=", "<="}
+	 * @param op an operator in {"=", "&lt;=", "&gt;="}
 	 * @param bound   a double
 	 * @return a scalar constraint
+	 * @see #scalar(Variable[], double[], String, double, double)
 	 */
 	default Constraint scalar(Variable[] vars, double[] coeffs, String op, double bound){
 		return new Constraint(ConstraintsName.MIXEDSCALAR,
 				new PropScalarMixed(vars, coeffs, Operator.get(op), bound));
+	}
+
+	/**
+	 * Creates a linear equation constraint over RealVar, IntVar or BoolVar
+     * which ensures that Sum(vars[i]*coeffs[i]) op bound, with a tolerance epsilon:
+     * <ul>
+     *     <li>"=": bound - epsilon &le; Sum(vars[i]*coeffs[i]) &le; bound + epsilon,</li>
+     *     <li>"&lt;=": Sum(vars[i]*coeffs[i]) &le; bound + epsilon,</li>
+     *     <li>"&gt;=": Sum(vars[i]*coeffs[i]) &ge; bound - epsilon.</li>
+     * </ul>
+     * This constraint does not rely on Ibex.
+	 *
+	 * @param vars     a collection of variable (RealVar, IntVar, BoolVar are accepted)
+	 * @param coeffs   a collection of double, for which |vars|=|coeffs|
+	 * @param op an operator in {"=", "&lt;=", "&gt;="}
+	 * @param bound   a double
+	 * @param epsilon the tolerance, positive or null
+	 * @return a scalar constraint
+	 */
+	default Constraint scalar(Variable[] vars, double[] coeffs, String op, double bound, double epsilon){
+		return new Constraint(ConstraintsName.MIXEDSCALAR,
+				new PropScalarMixed(vars, coeffs, Operator.get(op), bound, epsilon));
+	}
+
+	/**
+	 * Creates a linear equation constraint which ensures that Sum(vars[i]*coeffs[i]) op result,
+     * where the coefficients are doubles and the result is a real variable.
+     * Since the domain of the result absorbs the rounding errors, there is no tolerance.
+     * This constraint does not rely on Ibex.
+	 *
+	 * @param vars     a collection of integer variables
+	 * @param coeffs   a collection of double, for which |vars|=|coeffs|
+	 * @param op an operator in {"=", "&lt;=", "&gt;="}
+	 * @param result  a real variable
+	 * @return a scalar constraint
+	 */
+	default Constraint scalar(IntVar[] vars, double[] coeffs, String op, RealVar result){
+		if (vars.length != coeffs.length) {
+			throw new SolverException("scalar requires as many coefficients as variables");
+		}
+		Variable[] all = Arrays.copyOf(vars, vars.length + 1, Variable[].class);
+		all[vars.length] = result;
+		double[] cs = Arrays.copyOf(coeffs, coeffs.length + 1);
+		cs[coeffs.length] = -1;
+		return scalar(all, cs, op, 0.);
 	}
 
 	/**
