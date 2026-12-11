@@ -10,6 +10,9 @@ import org.chocosolver.solver.constraints.Operator;
 import org.chocosolver.solver.constraints.Propagator;
 import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
+import org.chocosolver.solver.exception.SolverException;
+import org.chocosolver.solver.variables.IntVar;
+import org.chocosolver.solver.variables.RealVar;
 import org.chocosolver.solver.variables.Variable;
 import org.chocosolver.solver.variables.events.IntEventType;
 import org.chocosolver.solver.variables.events.RealEventType;
@@ -17,11 +20,21 @@ import org.chocosolver.util.ESat;
 import org.chocosolver.util.tools.VariableUtils;
 
 import java.util.Arrays;
-import java.util.OptionalDouble;
 
 /**
- * A propagator for SUM(x_i*c_i) = b <br/> Based on "Bounds Consistency Techniques for Long Linear
- * Constraint" </br> W. Harvey and J. Schimpf <p>
+ * A propagator for SUM(c_i * x_i) op b, where the coefficients c_i and the bound b are doubles,
+ * the variables x_i are integer or real variables and op is one of =, &le;, &ge;.
+ * <p>
+ * Since the coefficients and the bound are rounded to doubles, the constraint is satisfied with
+ * a tolerance epsilon:
+ * <ul>
+ *     <li>=: b - epsilon &le; SUM(c_i * x_i) &le; b + epsilon,</li>
+ *     <li>&le;: SUM(c_i * x_i) &le; b + epsilon,</li>
+ *     <li>&ge;: SUM(c_i * x_i) &ge; b - epsilon.</li>
+ * </ul>
+ * The filtering computes bounds with outward rounding: no assignment satisfying the constraint
+ * (in exact arithmetic on the double values of the coefficients and of the bound) is removed.
+ * </p>
  *
  * @author Charles Prud'homme
  * @since 18/03/11
@@ -31,37 +44,7 @@ public class PropScalarMixed extends Propagator<Variable> {
     /**
      * Number of variables
      */
-    protected final int l;
-
-    /**
-     * Bound to respect
-     */
-    protected final double b;
-
-    /**
-     * Variability of each variable (ie domain amplitude)
-     */
-    protected final double[] I;
-
-    /**
-     * Stores the maximal variability
-     */
-    protected double maxI;
-
-    /**
-     * SUm of lower bounds
-     */
-    protected double sumLB;
-
-    /**
-     * Sum of upper bounds
-     */
-    protected double sumUB;
-
-    /**
-     * The operator among EQ, LE, GE and NE
-     */
-    protected final Operator o;
+    private final int l;
 
     /**
      * The coefficients
@@ -69,63 +52,170 @@ public class PropScalarMixed extends Propagator<Variable> {
     private final double[] c;
 
     /**
-     * Smallest precision
+     * Whether a variable is a real variable
      */
-    private final double sprc;
+    private final boolean[] isReal;
 
     /**
-     * Create a scalar product: SCALAR(x_i*c_i) o b
+     * The operator among EQ, LE and GE
+     */
+    private final Operator o;
+
+    /**
+     * The bound to respect
+     */
+    private final double b;
+
+    /**
+     * The tolerance
+     */
+    private final double epsilon;
+
+    /**
+     * Rounded down b - epsilon and rounded up b + epsilon
+     */
+    private final double bLo, bHi;
+
+    /**
+     * Lower bound (rounded down) of the smallest value of each term
+     */
+    private final double[] tLo;
+
+    /**
+     * Upper bound (rounded up) of the largest value of each term
+     */
+    private final double[] tHi;
+
+    /**
+     * Rounded sums of the finite values of tLo and tHi
+     */
+    private double sumLo, sumHi;
+
+    /**
+     * Number of infinite values in tLo and in tHi
+     */
+    private int nInfLo, nInfHi;
+
+    /**
+     * Create a scalar product: SUM(c_i * x_i) o b, with the default tolerance (see
+     * {@link #defaultEpsilon(Variable[])}).
      *
-     * @param variables list of variables
+     * @param variables list of variables (integer or real)
      * @param coeffs    list of coefficients
-     * @param o         operator
+     * @param o         operator, one of EQ, LE and GE
      * @param b         bound to respect.
      */
     public PropScalarMixed(Variable[] variables, double[] coeffs, Operator o, double b) {
+        this(variables, coeffs, o, b, defaultEpsilon(variables));
+    }
+
+    /**
+     * Create a scalar product: SUM(c_i * x_i) o b, with a tolerance epsilon.
+     *
+     * @param variables list of variables (integer or real)
+     * @param coeffs    list of coefficients
+     * @param o         operator, one of EQ, LE and GE
+     * @param b         bound to respect.
+     * @param epsilon   tolerance, positive or null
+     */
+    public PropScalarMixed(Variable[] variables, double[] coeffs, Operator o, double b, double epsilon) {
         super(variables, PropagatorPriority.LINEAR, false);
-        this.c = coeffs;
-        l = variables.length;
-        OptionalDouble d = Arrays.stream(vars)
-                .filter(VariableUtils::isReal)
-                .mapToDouble(r -> r.asRealVar().getPrecision())
-                .min();
-        if (d.isPresent()) {
-            sprc = d.getAsDouble();
-        } else {
-            sprc = variables[0].getModel().getPrecision();
-        }
+        checkArguments(variables.length, coeffs, o, b, epsilon);
+        this.l = vars.length;
+        this.c = coeffs.clone();
         this.o = o;
         this.b = b;
-        I = new double[l];
-        maxI = 0;
+        this.epsilon = epsilon;
+        this.bLo = Math.nextDown(b - epsilon);
+        this.bHi = Math.nextUp(b + epsilon);
+        this.isReal = new boolean[l];
+        for (int i = 0; i < l; i++) {
+            isReal[i] = VariableUtils.isReal(vars[i]);
+        }
+        this.tLo = new double[l];
+        this.tHi = new double[l];
+    }
+
+    /**
+     * Checks the arguments of a scalar product SUM(c_i * x_i) o b with a tolerance epsilon.
+     *
+     * @param nbVars  number of variables
+     * @param coeffs  list of coefficients
+     * @param o       operator, one of EQ, LE and GE
+     * @param b       bound to respect, not NaN
+     * @param epsilon tolerance, finite and positive or null
+     * @throws SolverException if an argument is not valid
+     */
+    public static void checkArguments(int nbVars, double[] coeffs, Operator o, double b, double epsilon) {
+        if (nbVars != coeffs.length) {
+            throw new SolverException("PropScalarMixed requires as many coefficients as variables");
+        }
+        if (o != Operator.EQ && o != Operator.LE && o != Operator.GE) {
+            throw new SolverException("PropScalarMixed only accepts the operators =, <= and >=, not " + o);
+        }
+        if (Double.isNaN(b)) {
+            throw new SolverException("PropScalarMixed requires a bound that is a number");
+        }
+        if (!(epsilon >= 0) || Double.isInfinite(epsilon)) {
+            throw new SolverException("PropScalarMixed requires a finite tolerance, positive or null");
+        }
+        for (double coeff : coeffs) {
+            if (!Double.isFinite(coeff)) {
+                throw new SolverException("PropScalarMixed requires finite coefficients");
+            }
+        }
+    }
+
+    /**
+     * Whether an empty sum, that is 0, satisfies 0 o b with a tolerance epsilon.
+     *
+     * @param o       operator, one of EQ, LE and GE
+     * @param b       bound to respect
+     * @param epsilon tolerance
+     * @return true if 0 o b holds, up to epsilon
+     */
+    public static boolean isSatisfiedByEmptySum(Operator o, double b, double epsilon) {
+        switch (o) {
+            case LE:
+                return 0 <= b + epsilon;
+            case GE:
+                return 0 >= b - epsilon;
+            default:
+                return b - epsilon <= 0 && 0 <= b + epsilon;
+        }
+    }
+
+    /**
+     * The default tolerance: 0 when a real variable is involved, since its domain absorbs
+     * the rounding errors, the precision of the model otherwise.
+     *
+     * @param variables list of variables, not empty
+     * @return the default tolerance
+     * @throws SolverException if there is no variable
+     */
+    public static double defaultEpsilon(Variable[] variables) {
+        if (variables.length == 0) {
+            throw new SolverException("PropScalarMixed requires at least one variable");
+        }
+        if (Arrays.stream(variables).anyMatch(VariableUtils::isReal)) {
+            return 0.;
+        }
+        return variables[0].getModel().getPrecision();
     }
 
     @Override
     public int getPropagationConditions(int vIdx) {
+        boolean up = (o == Operator.LE) == (c[vIdx] > 0); // the lower bound matters
         switch (o) {
             case LE:
-                if (VariableUtils.isReal(vars[vIdx])) {
-                    return c[vIdx] > 0 ? RealEventType.INCLOW.getMask() : RealEventType.DECUPP.getMask();
-                } else {
-                    if (c[vIdx] > 0) {
-                        return IntEventType.lowerBoundAndInst();
-                    } else {
-                        return IntEventType.upperBoundAndInst();
-                    }
-
-                }
             case GE:
-                if (VariableUtils.isReal(vars[vIdx])) {
-                    return c[vIdx] > 0 ? RealEventType.DECUPP.getMask() : RealEventType.INCLOW.getMask();
+                if (isReal[vIdx]) {
+                    return up ? RealEventType.INCLOW.getMask() : RealEventType.DECUPP.getMask();
                 } else {
-                    if (c[vIdx] > 0) {
-                        return IntEventType.upperBoundAndInst();
-                    } else {
-                        return IntEventType.lowerBoundAndInst();
-                    }
+                    return up ? IntEventType.lowerBoundAndInst() : IntEventType.upperBoundAndInst();
                 }
             default:
-                if (VariableUtils.isReal(vars[vIdx])) {
+                if (isReal[vIdx]) {
                     return RealEventType.BOUND.getMask();
                 } else {
                     return IntEventType.boundAndInst();
@@ -135,345 +225,159 @@ public class PropScalarMixed extends Propagator<Variable> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
-        filter();
-    }
-
-    /**
-     * Execute filtering wrt the operator
-     *
-     * @throws ContradictionException if contradiction is detected
-     */
-    protected void filter() throws ContradictionException {
-        prepare();
-        switch (o) {
-            case LE:
-                filterOnLeq();
-                break;
-            case GE:
-                filterOnGeq();
-                break;
-            default:
-                filterOnEq();
-                break;
-        }
-    }
-
-    protected void prepare() {
-        sumLB = sumUB = 0;
-        double lb, ub;
-        maxI = 0;
-        for (int i = 0; i < l; i++) { // first the positive coefficients
-            if (VariableUtils.isReal(vars[i])) {
-                if (c[i] > 0) {
-                    lb = vars[i].asRealVar().getLB() * c[i];
-                    ub = vars[i].asRealVar().getUB() * c[i];
-                } else {
-                    lb = vars[i].asRealVar().getUB() * c[i];
-                    ub = vars[i].asRealVar().getLB() * c[i];
-                }
-            } else {
-                if (c[i] > 0) {
-                    lb = vars[i].asIntVar().getLB() * c[i];
-                    ub = vars[i].asIntVar().getUB() * c[i];
-                } else {
-                    lb = vars[i].asIntVar().getUB() * c[i];
-                    ub = vars[i].asIntVar().getLB() * c[i];
-                }
-            }
-            sumLB += lb;
-            sumUB += ub;
-            I[i] = (ub - lb);
-            if (maxI < I[i]) maxI = I[i];
-        }
-    }
-
-
-    protected void filterOnEq() throws ContradictionException {
         boolean anychange;
-        double F = b - sumLB;
-        double E = sumUB - b;
         do {
-            anychange = false;
-            if (F < 0 || E < 0) {
+            prepare();
+            if ((o != Operator.GE && minSum() > bHi) || (o != Operator.LE && maxSum() < bLo)) {
                 fails();
             }
-            if (maxI - F > sprc || maxI - E > sprc) {
-                maxI = 0;
-                double lb, ub;
-                for (int i = 0; i < l; i++) {
-                    if (I[i] - F > 0) {
-                        if (c[i] > 0) {
-                            if (VariableUtils.isReal(vars[i])) {
-                                lb = vars[i].asRealVar().getLB() * c[i];
-                                ub = lb + I[i];
-                                if (vars[i].asRealVar().updateUpperBound((F + lb) / c[i], this)) {
-                                    double nub = vars[i].asRealVar().getUB() * c[i];
-                                    E += nub - ub;
-                                    I[i] = nub - lb;
-                                    anychange = true;
-                                }
-                            } else {
-                                lb = vars[i].asIntVar().getLB() * c[i];
-                                ub = lb + I[i];
-                                if (vars[i].asIntVar().updateUpperBound(divFloor(F + lb, c[i]), this)) {
-                                    double nub = vars[i].asIntVar().getUB() * c[i];
-                                    E += nub - ub;
-                                    I[i] = nub - lb;
-                                    anychange = true;
-                                }
-                            }
-                        } else {
-                            if (VariableUtils.isReal(vars[i])) {
-                                lb = vars[i].asRealVar().getUB() * c[i];
-                                ub = lb + I[i];
-                                if (vars[i].asRealVar().updateLowerBound((-F - lb) / -c[i], this)) {
-                                    double nub = vars[i].asRealVar().getLB() * c[i];
-                                    E += nub - ub;
-                                    I[i] = nub - lb;
-                                    anychange = true;
-                                }
-                            } else {
-                                lb = vars[i].asIntVar().getUB() * c[i];
-                                ub = lb + I[i];
-                                if (vars[i].asIntVar().updateLowerBound(divCeil(-F - lb, -c[i]), this)) {
-                                    double nub = vars[i].asIntVar().getLB() * c[i];
-                                    E += nub - ub;
-                                    I[i] = nub - lb;
-                                    anychange = true;
-                                }
-                            }
-                        }
-                    }
-                    if (I[i] - E > 0) {
-                        if (c[i] > 0) {
-                            if (VariableUtils.isReal(vars[i])) {
-                                ub = vars[i].asRealVar().getUB() * c[i];
-                                lb = ub - I[i];
-                                if (vars[i].asRealVar().updateLowerBound((ub - E) / c[i], this)) {
-                                    double nlb = vars[i].asRealVar().getLB() * c[i];
-                                    F -= nlb - lb;
-                                    I[i] = ub - nlb;
-                                    anychange = true;
-                                }
-                            } else {
-                                ub = vars[i].asIntVar().getUB() * c[i];
-                                lb = ub - I[i];
-                                if (vars[i].asIntVar().updateLowerBound(divCeil(ub - E, c[i]), this)) {
-                                    double nlb = vars[i].asIntVar().getLB() * c[i];
-                                    F -= nlb - lb;
-                                    I[i] = ub - nlb;
-                                    anychange = true;
-                                }
-                            }
-                        } else {
-                            if (VariableUtils.isReal(vars[i])) {
-                                ub = vars[i].asRealVar().getLB() * c[i];
-                                lb = ub - I[i];
-                                if (vars[i].asRealVar().updateUpperBound((-ub + E) / -c[i], this)) {
-                                    double nlb = vars[i].asRealVar().getUB() * c[i];
-                                    F -= nlb - lb;
-                                    I[i] = ub - nlb;
-                                    anychange = true;
-                                }
-                            } else {
-                                ub = vars[i].asIntVar().getLB() * c[i];
-                                lb = ub - I[i];
-                                if (vars[i].asIntVar().updateUpperBound(divFloor(-ub + E, -c[i]), this)) {
-                                    double nlb = vars[i].asIntVar().getUB() * c[i];
-                                    F -= nlb - lb;
-                                    I[i] = ub - nlb;
-                                    anychange = true;
-                                }
-                            }
-
-                        }
-                    }
-                    if (maxI < I[i]) maxI = I[i];
+            anychange = false;
+            for (int i = 0; i < l; i++) {
+                if (c[i] != 0) {
+                    anychange |= filter(i);
                 }
-            }
-            if (F < 0 && E < 0) {
-                this.setPassive();
-                return;
             }
         } while (anychange);
     }
 
-    protected void filterOnLeq() throws ContradictionException {
-        double F = b - sumLB;
-        double E = sumUB - b;
-        if (F < 0) {
-            fails();
-        }
-        if (maxI - F > sprc) {
-            maxI = 0;
+    /**
+     * Computes, for each term, an enclosure of its smallest and largest values, and their sums.
+     */
+    private void prepare() {
+        sumLo = sumHi = 0;
+        nInfLo = nInfHi = 0;
+        for (int i = 0; i < l; i++) {
             double lb, ub;
-            for (int i = 0; i < l; i++) {
-                if (I[i] - F > 0) {
-                    if (c[i] > 0) {
-                        if (VariableUtils.isReal(vars[i])) {
-                            lb = vars[i].asRealVar().getLB() * c[i];
-                            ub = lb + I[i];
-                            if (vars[i].asRealVar().updateUpperBound((F + lb) / c[i], this)) {
-                                double nub = vars[i].asRealVar().getUB() * c[i];
-                                E += nub - ub;
-                                I[i] = nub - lb;
-                            }
-                        } else {
-                            lb = vars[i].asIntVar().getLB() * c[i];
-                            ub = lb + I[i];
-                            if (vars[i].asIntVar().updateUpperBound(divFloor(F + lb, c[i]), this)) {
-                                double nub = vars[i].asIntVar().getUB() * c[i];
-                                E += nub - ub;
-                                I[i] = nub - lb;
-                            }
-                        }
-                    } else {
-                        if (VariableUtils.isReal(vars[i])) {
-                            lb = vars[i].asRealVar().getUB() * c[i];
-                            ub = lb + I[i];
-                            if (vars[i].asRealVar().updateLowerBound((-F - lb) / -c[i], this)) {
-                                double nub = vars[i].asRealVar().getLB() * c[i];
-                                E += nub - ub;
-                                I[i] = nub - lb;
-                            }
-                        } else {
-                            lb = vars[i].asIntVar().getUB() * c[i];
-                            ub = lb + I[i];
-                            if (vars[i].asIntVar().updateLowerBound(divCeil(-F - lb, -c[i]), this)) {
-                                double nub = vars[i].asIntVar().getLB() * c[i];
-                                E += nub - ub;
-                                I[i] = nub - lb;
-                            }
-                        }
-                    }
-                }
-                if (maxI < I[i]) maxI = I[i];
+            if (isReal[i]) {
+                lb = vars[i].asRealVar().getLB();
+                ub = vars[i].asRealVar().getUB();
+            } else {
+                lb = vars[i].asIntVar().getLB();
+                ub = vars[i].asIntVar().getUB();
             }
-        }
-        if (E < 0) {
-            this.setPassive();
+            if (c[i] == 0) {
+                tLo[i] = tHi[i] = 0;
+            } else if (c[i] > 0) {
+                tLo[i] = Math.nextDown(c[i] * lb);
+                tHi[i] = Math.nextUp(c[i] * ub);
+            } else {
+                tLo[i] = Math.nextDown(c[i] * ub);
+                tHi[i] = Math.nextUp(c[i] * lb);
+            }
+            if (tLo[i] == Double.NEGATIVE_INFINITY) {
+                nInfLo++;
+            } else {
+                sumLo = Math.nextDown(sumLo + tLo[i]);
+            }
+            if (tHi[i] == Double.POSITIVE_INFINITY) {
+                nInfHi++;
+            } else {
+                sumHi = Math.nextUp(sumHi + tHi[i]);
+            }
         }
     }
 
-    protected void filterOnGeq() throws ContradictionException {
-        double F = b - sumLB;
-        double E = sumUB - b;
-        if (E < 0) {
-            fails();
-        }
-        if (maxI - E > sprc) {
-            maxI = 0;
-            double lb, ub;
-            for (int i = 0; i < l; i++) {
-                if (I[i] - E > 0) {
-                    if (c[i] > 0) {
-                        if (VariableUtils.isReal(vars[i])) {
-                            ub = vars[i].asRealVar().getUB() * c[i];
-                            lb = ub - I[i];
-                            if (vars[i].asRealVar().updateLowerBound((ub - E) / c[i], this)) {
-                                double nlb = vars[i].asRealVar().getLB() * c[i];
-                                F -= nlb - lb;
-                                I[i] = ub - nlb;
-                            }
-                        } else {
-                            ub = vars[i].asIntVar().getUB() * c[i];
-                            lb = ub - I[i];
-                            if (vars[i].asIntVar().updateLowerBound(divCeil(ub - E, c[i]), this)) {
-                                double nlb = vars[i].asIntVar().getLB() * c[i];
-                                F -= nlb - lb;
-                                I[i] = ub - nlb;
-                            }
-                        }
-                    } else {
-                        if (VariableUtils.isReal(vars[i])) {
-                            ub = vars[i].asRealVar().getLB() * c[i];
-                            lb = ub - I[i];
-                            if (vars[i].asRealVar().updateUpperBound((-ub + E) / -c[i], this)) {
-                                double nlb = vars[i].asRealVar().getUB() * c[i];
-                                F -= nlb - lb;
-                                I[i] = ub - nlb;
-                            }
-                        } else {
-                            ub = vars[i].asIntVar().getLB() * c[i];
-                            lb = ub - I[i];
-                            if (vars[i].asIntVar().updateUpperBound(divFloor(-ub + E, -c[i]), this)) {
-                                double nlb = vars[i].asIntVar().getUB() * c[i];
-                                F -= nlb - lb;
-                                I[i] = ub - nlb;
-                            }
-                        }
+    private double minSum() {
+        return nInfLo > 0 ? Double.NEGATIVE_INFINITY : sumLo;
+    }
 
-                    }
-                }
-                if (maxI < I[i]) maxI = I[i];
+    private double maxSum() {
+        return nInfHi > 0 ? Double.POSITIVE_INFINITY : sumHi;
+    }
+
+    /**
+     * @return a lower bound of the smallest value of the terms but the i-th one
+     */
+    private double minRest(int i) {
+        boolean inf = tLo[i] == Double.NEGATIVE_INFINITY;
+        if (nInfLo - (inf ? 1 : 0) > 0) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        return inf ? sumLo : Math.nextDown(sumLo - tLo[i]);
+    }
+
+    /**
+     * @return an upper bound of the largest value of the terms but the i-th one
+     */
+    private double maxRest(int i) {
+        boolean inf = tHi[i] == Double.POSITIVE_INFINITY;
+        if (nInfHi - (inf ? 1 : 0) > 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return inf ? sumHi : Math.nextUp(sumHi - tHi[i]);
+    }
+
+    /**
+     * Filters the domain of the i-th variable, with c[i] != 0.
+     *
+     * @return true if the domain of the variable has been significantly modified
+     */
+    private boolean filter(int i) throws ContradictionException {
+        // the i-th term is in [lo, hi]
+        double lo = Double.NEGATIVE_INFINITY, hi = Double.POSITIVE_INFINITY;
+        if (o != Operator.GE) {
+            double rest = minRest(i);
+            if (rest != Double.NEGATIVE_INFINITY) {
+                hi = Math.nextUp(bHi - rest);
             }
         }
-        if (F < 0) {
-            this.setPassive();
+        if (o != Operator.LE) {
+            double rest = maxRest(i);
+            if (rest != Double.POSITIVE_INFINITY) {
+                lo = Math.nextDown(bLo - rest);
+            }
+        }
+        // the i-th variable is in [vlo, vhi]
+        double vlo, vhi;
+        if (c[i] > 0) {
+            vlo = Math.nextDown(lo / c[i]);
+            vhi = Math.nextUp(hi / c[i]);
+        } else {
+            vlo = Math.nextDown(hi / c[i]);
+            vhi = Math.nextUp(lo / c[i]);
+        }
+        if (isReal[i]) {
+            RealVar var = vars[i].asRealVar();
+            double size = var.getUB() - var.getLB();
+            boolean changed = false;
+            if (vlo > var.getLB()) {
+                changed = var.updateLowerBound(vlo, this);
+            }
+            if (vhi < var.getUB()) {
+                changed |= var.updateUpperBound(vhi, this);
+            }
+            // a real domain may shrink by tiny amounts many times: only a significant
+            // reduction calls for another round
+            return changed && size - (var.getUB() - var.getLB()) > var.getPrecision();
+        } else {
+            IntVar var = vars[i].asIntVar();
+            boolean changed = false;
+            if (vlo > var.getLB()) {
+                changed = var.updateLowerBound((long) Math.ceil(vlo), this);
+            }
+            if (vhi < var.getUB()) {
+                changed |= var.updateUpperBound((long) Math.floor(vhi), this);
+            }
+            return changed;
         }
     }
 
     @Override
     public ESat isEntailed() {
-        double sumUB = 0, sumLB = 0;
-        for (int i = 0; i < l; i++) { // first the positive coefficients
-            if (VariableUtils.isReal(vars[i])) {
-                if (c[i] > 0) {
-                    sumLB += vars[i].asRealVar().getLB() * c[i];
-                    sumUB += vars[i].asRealVar().getUB() * c[i];
-                } else {
-                    sumLB += vars[i].asRealVar().getUB() * c[i];
-                    sumUB += vars[i].asRealVar().getLB() * c[i];
-                }
-            } else {
-                if (c[i] > 0) {
-                    sumLB += vars[i].asIntVar().getLB() * c[i];
-                    sumUB += vars[i].asIntVar().getUB() * c[i];
-                } else {
-                    sumLB += vars[i].asIntVar().getUB() * c[i];
-                    sumUB += vars[i].asIntVar().getLB() * c[i];
-                }
-            }
+        prepare();
+        double min = minSum();
+        double max = maxSum();
+        if ((o != Operator.GE && min > bHi) || (o != Operator.LE && max < bLo)) {
+            return ESat.FALSE;
         }
-        return check(sumLB - 1e-9, sumUB + 1e-9);
-    }
-
-
-    /**
-     * Whether the current state of the scalar product is entailed
-     *
-     * @param sumLB sum of lower bounds
-     * @param sumUB sum of upper bounds
-     * @return the entailment check
-     */
-    @SuppressWarnings("Duplicates")
-    protected ESat check(double sumLB, double sumUB) {
-        switch (o) {
-            case LE:
-                if (sumUB <= b) {
-                    return ESat.TRUE;
-                }
-                if (sumLB > b) {
-                    return ESat.FALSE;
-                }
-                return ESat.UNDEFINED;
-            case GE:
-                if (sumLB >= b) {
-                    return ESat.TRUE;
-                }
-                if (sumUB < b) {
-                    return ESat.FALSE;
-                }
-                return ESat.UNDEFINED;
-            default:
-                if (sumUB <= b && sumLB >= b) {
-                    return ESat.TRUE;
-                }
-                if (sumLB > b || sumUB < b) {
-                    return ESat.FALSE;
-                }
-                return ESat.UNDEFINED;
+        if ((o == Operator.GE || max <= b + epsilon) && (o == Operator.LE || min >= b - epsilon)) {
+            return ESat.TRUE;
         }
+        if (isCompletelyInstantiated()) {
+            // the enclosure of the sum is only wider than the exact value by rounding errors
+            return ESat.TRUE;
+        }
+        return ESat.UNDEFINED;
     }
 
     @Override
@@ -491,27 +395,9 @@ public class PropScalarMixed extends Propagator<Variable> {
         }
         linComb.append(" ").append(o).append(" ");
         linComb.append(b);
+        if (epsilon > 0) {
+            linComb.append(" (+/- ").append(epsilon).append(')');
+        }
         return linComb.toString();
     }
-
-
-    private int divFloor(double a, double b) {
-        // <!> we assume b > 0
-        if (a >= 0) {
-            return (int) (a / b);
-        } else {
-            return (int) ((a - b + 1) / b);
-        }
-    }
-
-    private int divCeil(double a, double b) {
-        // <!> we assume b > 0
-        if (a >= 0) {
-            return (int) ((a + b - 1) / b);
-        } else {
-            return (int) (a / b);
-        }
-    }
-
-
 }
