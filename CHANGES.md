@@ -9,6 +9,50 @@ NEXT MILESTONE
 
 ### Major features:
 
+### Deprecated API (to be removed in next release):
+
+### Other closed issues and pull requests:
+See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
+
+#### Contributors to this release:
+
+
+**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.4...v6.0.5
+
+6.0.4 - 10 Dec 2026
+---------------------
+
+### Major features:
+- Add `Solution.exists(Variable)`: whether a solution is recorded and holds a value for the variable
+- `IntDomainLast` falls back to its default selector for variables without a value in the last solution (e.g., a partial solution set by hand), instead of throwing a `SolverException`
+
+#### Documentation
+- Add "Quick guides", shown first in the website menu: 28 short practical pages on modeling, solving and running Choco-solver (one point per page, with tested Java and Python examples and the common pitfalls)
+
+### Deprecated API (to be removed in next release):
+
+### Other closed issues and pull requests:
+See [milestone 6.0.4](https://github.com/chocoteam/choco-solver/milestone/45)
+
+- Fix affine views `a.x + b` with `|a| >= 2`: the literal of a value the view cannot take is now the constant false (`=`) or true (`!=`) literal, instead of throwing `SolverException: Check falseLit` (e.g., `arithm(x, "=", intView(2, z, 0))`) (#1290)
+- Fix `BoolEqView` and `BoolGeqView` over a negative literal (e.g., `isEq(intView(2, z, 0), 0)` is `[z = 0]`, or any view with a negative coefficient): `satVar()` lost the sign, and `getLit()` returned literals of another variable for `[b = 0]`, `[b != 1]` and `[b <= 0]`, leading to wrong clauses and explanations, hence errors ("reason ... is not asserting") or wrong solutions (#1290)
+- `cumulative`: without LCG, the profile no longer records the data only needed by LCG explanations (LST/ECT of the tasks and the tasks of each profile point), which slowed down the propagation since 6.0.3
+- `cumulative`: when no task can consume the resource, the relations start + duration = end of the tasks are kept, instead of leaving the end variables free (e.g., solutions found many times with `diffN` and boxes of width 0) (#1295)
+- XCSP3: `noOverlap` in one dimension with `zeroIgnored="false"` no longer ignores the tasks of length 0, which gave wrong solutions (#1294)
+- XCSP3: `noOverlap` in two dimensions with variable lengths accepts `zeroIgnored="false"` (#1295)
+
+#### Contributors to this release:
+- Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Jean-Guillaume Fages <jg.fages@cosling.com>
+
+
+**Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.3...v6.0.4
+
+6.0.3 - 01 Dec 2026
+---------------------
+
+### Major features:
+
 #### Backtrackable memory
 - Fix the bounds of one-word bit sets (#934): 32-bit range operations accept the exclusive end `32`, and 64-bit writes reject indices and ranges beyond the word instead of modifying unrelated bits
 
@@ -18,6 +62,7 @@ NEXT MILESTONE
 - XCSP3: fix `cardinality` with variables as values and `closed="true"` (#1260): the closure was posted on free set variables, linked neither to the list nor to the values, which raised a `ClassCastException` in the default search. `globalCardinalityDec` now states that each variable of the list is equal to one of the values
 - XCSP3: fix `maximumArg` and `minimumArg` (#1260): `rank="any"` was handled as `rank="first"`, so solutions were missing, and `rank="last"` linked the index with a shifted view, which gave wrong solutions. With `rank="any"` and a condition that does not fix the index (`ne`, `in`, `gt`, ...), no auxiliary index variable is created any more, so each solution is found once
 - XCSP3: fix `element` without index (#1270): with a condition on a variable (`<value> v </value>`), an interval or a set, an auxiliary index variable was enumerated with the others, so a solution was found once per matching position, and its domain had one value too many. The constraint is now stated as "at least one variable of the list satisfies the condition", without any auxiliary index
+- XCSP3: fix an `IllegalStateException` when printing a solution of an instance with an array involved in no constraint (#1270): the array was declared as an empty group of variables, so the default round-robin search stopped before instantiating the other variables
 - XCSP3: add `XCSPParserTest`, which checks the solutions of small instances against the ones found by brute force
 - MiniZinc: the jar file installs itself as a MiniZinc solver with `java -jar choco-solver-X.Y.Z-light.jar --install-minizinc`, so that the scripts and the global constraints definition no longer need to be downloaded separately
 - MiniZinc: `choco.msc` refers to its files with relative paths and the scripts find the jar file built in `parsers/target` (or given by `CHOCO_JAR`): nothing has to be edited to use them from the source code
@@ -31,6 +76,8 @@ NEXT MILESTONE
 - `reify()` on a constraint without propagator, such as the void constraint returned by constraints decomposed with LCG (`globalCardinality`, `increasing`, `element`, `table`, ...), raises an explicit `SolverException` instead of an `ArrayIndexOutOfBoundsException` (#1274)
 - Fix `allDifferent` with LCG (#1274): when the variables have enumerated domains and as many values as variables, permanent SAT clauses ("each value occurs") were added when the propagator was created, thus a reified (or unused) `allDifferent` lost solutions. They are now added when the constraint is posted, through the new `Propagator.onPost(dynamic, reified)` hook, which tells whether the propagator is reified or added during the resolution
 - Document that some constraints decomposed with LCG cannot be reified, and that the decomposed `mod` forbids `Y = 0` (#1274)
+- Fix a `SolverException` ("This propagator is already defined in a constraint") when the same `Task` objects are used in several `cumulative` constraints, a regression of 6.0.2 (#1282, #1283)
+- Fix an `InvalidSolutionException` with an `OptionalTask` that is not performed, for instance in a `cumulative` (#1284): its entailment checked `start + duration = end` whatever the value of `performed`. The relation is now checked only when the task is performed
 
 #### Settings
 - The seed is declared in the settings: `SettingsBuilder.setSeed(long)`, the `seed` property or the `-seed` option (#1207, #1209). The `-seed` option of the parsers was ignored, and `dom/wdeg`, `CHS`, `FRBA`, `FLBA` and `activity` strategies always used a seed of 0; they now use the seed of the model. The default seed is still 0
@@ -70,6 +117,11 @@ NEXT MILESTONE
 - Faster lookup of the bound literals of an integer variable with lazy literals (`StrongBound`): a binary search on a sorted index replaces the walk of the chain from the lower bound, which was long on upper bound updates. The search is unchanged; about 10 % more nodes per second on some FlatZinc instances
 - **Breaking**: remove the weak chaining of the bound literals (`WeakBound`), which did not link the bound literals of a variable with each other, and the `ILazyBound` interface. The `intVarLazyLitWithWeakBounds` setting (`SettingsBuilder.setIntVarLazyLitWithWeakBounds(boolean)`, `Settings.enableIntVarLazyLitWithWeakBounds()`, options `--intVarLazyLitWithWeakBounds`, `--sat.intVarLazyLitWithWeakBounds` and `-ivllwwb`) is removed. It was off by default, so the default behaviour is unchanged
 - Fix an `UnsupportedOperationException` when a solution is found after a removal ("!=") decision, or a refuted assignment ("=") decision, on a bound of a bounded domain, e.g. with `FullyRandom`: the nogood excluding the solution asked for a "=" literal, which a bounded domain does not have. It now uses the equivalent bound literal
+- Fix `NullPointerException`s raised depending on the order in which the classes `Reason` and `MiniSat` were first loaded: their static initializations depended on each other
+
+#### Build, CI & Tooling
+- Snapshot versions are no longer published on Maven Central
+- Releases are made with a GitHub Action, and the website is deployed when a release tag is pushed
 
 #### Documentation
 - The user documentation and tutorials move from the website repository to `docs/` (imported by the website as a Hugo module), with tested Java and Python examples
@@ -86,6 +138,7 @@ See [milestone 6.0.3](https://github.com/chocoteam/choco-solver/milestone/44)
 
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Arthur Godet <arth.godet@gmail.com>
 - Jaehong Park <105151063+PHJ2000@users.noreply.github.com>
 - Arthur Godet <arth.godet@gmail.com>
 

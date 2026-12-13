@@ -34,8 +34,9 @@ public final class IntDomainLast implements IntValueSelector, Function<IntVar, O
 
 
     /**
-     * Create a value selector that returns the value in the last solution. If no solution was found
-     * or value does not exist anymore, falls back to 'mainSelector'.
+     * Create a value selector that returns the value in the last solution. If no solution was found,
+     * the variable has no value in it (e.g., partial solution) or the value does not exist anymore,
+     * falls back to 'mainSelector'.
      *
      * @param solution container of the last solution
      * @param mainSelector falling back selector
@@ -58,7 +59,7 @@ public final class IntDomainLast implements IntValueSelector, Function<IntVar, O
      */
     @Override
     public int selectValue(IntVar var) {
-        if (lastSolution.exists()) {
+        if (lastSolution.exists(var)) {
             int value = lastSolution.getIntVal(var);
             if (relevant(var, value) && condition.test(var, value)) {
                 return value;
@@ -69,7 +70,7 @@ public final class IntDomainLast implements IntValueSelector, Function<IntVar, O
 
     @Override
     public OptionalInt apply(IntVar var) {
-        if (lastSolution.exists()) {
+        if (lastSolution.exists(var)) {
             int value = lastSolution.getIntVal(var);
             if (relevant(var, value) && condition.test(var, value)) {
                 return OptionalInt.of(value);

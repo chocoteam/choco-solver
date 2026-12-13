@@ -678,4 +678,20 @@ public class CumulativeTest {
         Assert.assertEquals(capacity.getLB(), 3);
         Assert.assertEquals(capacity.getUB(), 4);
     }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testTasksStayConsistentWhenNoneConsumesTheResource() {
+        // #1295: when no task can consume the resource, start + duration = end must still hold
+        Model model = new Model();
+        IntVar[] s = model.intVarArray("s", 2, 0, 2);
+        IntVar[] d = model.intVarArray("d", 2, 0, 0);
+        IntVar[] e = model.intVarArray("e", 2, 0, 4);
+        Task[] tasks = {new Task(s[0], d[0], e[0]), new Task(s[1], d[1], e[1])};
+        model.cumulative(tasks, model.intVarArray("h", 2, 1, 1), model.intVar(1)).post();
+        model.getSolver().findAllSolutions().forEach(sol -> {
+            Assert.assertEquals(sol.getIntVal(e[0]), sol.getIntVal(s[0]));
+            Assert.assertEquals(sol.getIntVal(e[1]), sol.getIntVal(s[1]));
+        });
+        Assert.assertEquals(model.getSolver().getSolutionCount(), 9);
+    }
 }

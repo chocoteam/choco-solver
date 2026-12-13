@@ -545,18 +545,26 @@ public final class IntAffineView<I extends IntVar> extends IntView<I> {
             int k = val % a;
             val = val / a;
             if (k != 0) {
-                if (t == 0) {
-                    throw new SolverException("Cannot compute lit from " + this + " and " + val + " and " + t);
-                }
-                if (t == 1) {
-                    //return MiniSat.falseLit;
-                    throw new SolverException("Check falseLit");
-                }
-                if (t == 2 && k > 0) {
-                    val++;
-                }
-                if (t == 3 && k < 0) {
-                    val--;
+                // 'val + b' is not of the form 'a.x + b': this view can never take this value
+                switch (t) {
+                    case LR_NE:
+                        return 1; // [view != v] is always true
+                    case LR_EQ:
+                        return 0; // [view = v] is always false
+                    case LR_GE:
+                        // a.x >= v - b <=> x >= ceil((v - b) / a)
+                        if (k > 0) {
+                            val++;
+                        }
+                        break;
+                    case LR_LE:
+                        // a.x <= v - b <=> x <= floor((v - b) / a)
+                        if (k < 0) {
+                            val--;
+                        }
+                        break;
+                    default:
+                        throw new SolverException("Unknown literal type " + t);
                 }
             }
         }

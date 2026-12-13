@@ -404,6 +404,35 @@ public class Solution implements ICause {
         return !empty;
     }
 
+    /**
+     * Check whether a value is available for <i>var</i> in this solution, that is, when
+     * {@link #getIntVal(IntVar)}, {@link #getSetVal(SetVar)} or {@link #getRealBounds(RealVar)}
+     * would not throw an exception.
+     *
+     * @param var a variable
+     * @return <i>true</i> if a solution has been recorded into this and it holds a value for
+     * <i>var</i> (always the case for a constant), <i>false</i> otherwise.
+     */
+    public boolean exists(Variable var) {
+        if (empty) {
+            return false;
+        }
+        if ((var.getTypeAndKind() & Variable.TYPE) == Variable.CSTE) {
+            return true;
+        }
+        switch (var.getTypeAndKind() & Variable.KIND) {
+            case Variable.INT:
+            case Variable.BOOL:
+                return intmap != null && intmap.containsKey(var.getId());
+            case Variable.SET:
+                return setmap != null && setmap.containsKey(var.getId());
+            case Variable.REAL:
+                return realmap != null && realmap.containsKey(var.getId());
+            default:
+                return false;
+        }
+    }
+
 
     /**
      * Iterate over the variable of <code>this</code> and build a list that contains all the {@link

@@ -9,6 +9,8 @@ package org.chocosolver.parser.xcsp;
 import org.chocosolver.parser.ParserException;
 import org.chocosolver.solver.Model;
 import org.chocosolver.solver.Solver;
+import org.chocosolver.solver.search.strategy.BlackBoxConfigurator;
+import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.variables.IntVar;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
@@ -467,6 +469,81 @@ public class XCSPParserTest {
         check(String.format(constraint, "hreifiedTo=\"r\""), v -> v[3] == 1 || !c.test(v), vars);
     }
 
+    /**
+     * Semantics of noOverlap: for each pair of boxes, there is a dimension on which they do not overlap.
+     *
+     * @param x           origins of the boxes, x[i][k] for box i and dimension k
+     * @param l           lengths of the boxes, l[i][k] for box i and dimension k
+     * @param zeroIgnored whether the boxes with a length 0 are ignored
+     */
+    private static boolean noOverlap(int[][] x, int[][] l, boolean zeroIgnored) {
+        for (int i = 0; i < x.length; i++) {
+            for (int j = i + 1; j < x.length; j++) {
+                if (zeroIgnored && (Arrays.stream(l[i]).anyMatch(v -> v == 0) || Arrays.stream(l[j]).anyMatch(v -> v == 0))) {
+                    continue;
+                }
+                boolean disjoint = false;
+                for (int k = 0; k < x[i].length && !disjoint; k++) {
+                    disjoint = x[i][k] + l[i][k] <= x[j][k] || x[j][k] + l[j][k] <= x[i][k];
+                }
+                if (!disjoint) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Test(groups = "xcsp", timeOut = 60000)
+    public void testNoOverlapZeroLengthTasks() throws Exception {
+        // #1294: with zeroIgnored="false", a task of length 0 cannot start strictly inside another task
+        Var[] x = {var("x0", 0, 4), var("x1", 0, 4), var("x2", 0, 4)};
+        int[][] l = {{0}, {0}, {2}};
+        String c = "<noOverlap %s><origins> x0 x1 x2 </origins><lengths> 0 0 2 </lengths></noOverlap>";
+        check(String.format(c, "zeroIgnored=\"false\""),
+                s -> noOverlap(new int[][]{{s[0]}, {s[1]}, {s[2]}}, l, false), x);
+        check(String.format(c, ""), s -> noOverlap(new int[][]{{s[0]}, {s[1]}, {s[2]}}, l, true), x);
+        // the reification is still supported
+        Var[] xr = {var("x0", 0, 4), var("x1", 0, 4), var("x2", 0, 4), var("r", 0, 1)};
+        check(String.format(c, "zeroIgnored=\"false\" reifiedBy=\"r\""),
+                s -> (s[3] == 1) == noOverlap(new int[][]{{s[0]}, {s[1]}, {s[2]}}, l, false), xr);
+    }
+
+    @Test(groups = "xcsp", timeOut = 60000)
+    public void testNoOverlapZeroLengthTasksWithVariableLengths() throws Exception {
+        // #1294
+        Var[] x = {var("x0", 0, 3), var("x1", 0, 3), var("l0", 0, 2), var("l1", 0, 2)};
+        String c = "<noOverlap %s><origins> x0 x1 </origins><lengths> l0 l1 </lengths></noOverlap>";
+        for (boolean zeroIgnored : new boolean[]{false, true}) {
+            check(String.format(c, "zeroIgnored=\"" + zeroIgnored + "\""),
+                    s -> noOverlap(new int[][]{{s[0]}, {s[1]}}, new int[][]{{s[2]}, {s[3]}}, zeroIgnored), x);
+        }
+    }
+
+    @Test(groups = "xcsp", timeOut = 60000)
+    public void testNoOverlap2DZeroLengthBoxes() throws Exception {
+        // #1295: zeroIgnored="false" with variable lengths, each solution found once
+        Var[] v = {var("x0", 0, 2), var("x1", 0, 2), var("y0", 0, 2), var("y1", 0, 2),
+                var("w0", 0, 2), var("w1", 0, 2), var("h0", 0, 2), var("h1", 0, 2)};
+        String origins = "<origins> (x0,y0)(x1,y1) </origins>";
+        // variable widths, fixed heights
+        check("<noOverlap zeroIgnored=\"false\">" + origins + "<lengths> (w0,1)(w1,2) </lengths></noOverlap>",
+                s -> noOverlap(new int[][]{{s[0], s[2]}, {s[1], s[3]}}, new int[][]{{s[4], 1}, {s[5], 2}}, false),
+                Arrays.copyOf(v, 6));
+        // variable widths and heights
+        check("<noOverlap zeroIgnored=\"false\">" + origins + "<lengths> (w0,h0)(w1,h1) </lengths></noOverlap>",
+                s -> noOverlap(new int[][]{{s[0], s[2]}, {s[1], s[3]}}, new int[][]{{s[4], s[6]}, {s[5], s[7]}}, false),
+                v);
+        // fixed lengths
+        for (String attr : new String[]{"zeroIgnored=\"false\"", ""}) {
+            check("<noOverlap " + attr + ">" + origins + "<lengths> (0,2)(2,1) </lengths></noOverlap>",
+                    s -> noOverlap(new int[][]{{s[0], s[2]}, {s[1], s[3]}}, new int[][]{{0, 2}, {2, 1}}, false),
+                    Arrays.copyOf(v, 4));
+            check("<noOverlap " + attr + ">" + origins + "<lengths> (0,2)(0,1) </lengths></noOverlap>",
+                    s -> true, Arrays.copyOf(v, 4));
+        }
+    }
+
     @DataProvider(name = "notReifiable")
     public Object[][] notReifiable() {
         String l = "<list> x0 x1 x2 </list>";
@@ -572,5 +649,30 @@ public class XCSPParserTest {
                 }, cc == 0 || cc == 1 || cc == 4 ? vars3 : vars4);
             }
         }
+    }
+
+    @Test(groups = "xcsp")
+    public void testArrayInNoConstraintWithRoundRobinSearch() throws Exception {
+        // #1270: an array involved in no constraint must not stop the search before v is instantiated
+        String xml = "<instance format=\"XCSP3\" type=\"CSP\">\n<variables>\n"
+                + "<array id=\"x\" size=\"[2]\"> 0 1 </array>\n<var id=\"v\"> 0..2 </var>\n"
+                + "</variables>\n<constraints>\n<intension> lt(v,2) </intension>\n</constraints>\n</instance>\n";
+        File file = File.createTempFile("xcsp", ".xml");
+        file.deleteOnExit();
+        Files.writeString(file.toPath(), xml);
+        Model model = new Model();
+        new XCSPParser().model(model, file.getAbsolutePath());
+        // the default search of the XCSP3 command line
+        BlackBoxConfigurator.init().setIntVarStrategy(Search::roundRobinSearch).make(model);
+        Solver solver = model.getSolver();
+        Set<Integer> found = new HashSet<>();
+        while (solver.solve()) {
+            for (IntVar iv : model.retrieveIntVars(true)) {
+                Assert.assertTrue(iv.isInstantiated(), iv.getName() + " is not instantiated");
+            }
+            found.add(model.retrieveIntVars(true)[0].getValue());
+        }
+        Assert.assertEquals(found, Set.of(0, 1));
+        Assert.assertEquals(solver.getSolutionCount(), 2);
     }
 }
