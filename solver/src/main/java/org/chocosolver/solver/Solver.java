@@ -137,6 +137,7 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * SAT solver, only for LCG
      */
     private final MiniSat mSat;
+    private boolean lcgPaused;
     private final IReasonManager reasonManager;
     /**
      * The objective manager declare
@@ -381,7 +382,7 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * - start time recording,
      * - store root world
      * - push a backup world,
-     * - run the initial propagation,
+     * - run the initial propagation (with LCG paused, see {@link #deactivateLcg()}),
      * - initialize the Move and the search strategy
      */
     private boolean initialize() {
@@ -405,7 +406,14 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
             if (isLCG() && !getSat().ok_) {
                 this.throwsException(Cause.Sat, null, null);
             }
-            doPropagate();
+            // Explanations are useless at root node: literals fixed by the initial propagation
+            // are below the SAT root level and are ignored by the conflict analysis.
+            deactivateLcg();
+            try {
+                doPropagate();
+            } finally {
+                reactivateLcg();
+            }
             action = extend;
             pushTrail(); // store state after initial propagation; w = 1 -> 2
             searchWorldIndex = mModel.getEnvironment().getWorldIndex(); // w = 2
@@ -1115,6 +1123,39 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      */
     public boolean isLCG() {
         return mSat != null;
+    }
+
+    /**
+     * @return <i>true</i> if LCG is on and not paused, <i>false</i> otherwise.
+     * When LCG is paused (see {@link #deactivateLcg()}), propagators do not compute explanations.
+     * @see Propagator#lcg()
+     */
+    public boolean isLcgActive() {
+        return mSat != null && !lcgPaused;
+    }
+
+    /**
+     * Pause LCG: from now on, propagators no longer compute explanations
+     * ({@link Propagator#lcg()} returns <i>false</i>), until {@link #reactivateLcg()} is called.
+     * The SAT solver and the literals are still maintained.
+     * <p>
+     * This is done automatically during the initial propagation, since explanations of
+     * root-level deductions are never used by the conflict analysis.
+     * </p>
+     * <p>
+     * Use with care: a deduction made while LCG is paused has no explanation,
+     * so it must not be part of a conflict analysed later (i.e., it must hold at root level).
+     * </p>
+     */
+    public void deactivateLcg() {
+        lcgPaused = true;
+    }
+
+    /**
+     * Resume LCG after a call to {@link #deactivateLcg()}.
+     */
+    public void reactivateLcg() {
+        lcgPaused = false;
     }
 
     public MiniSat getSat() {

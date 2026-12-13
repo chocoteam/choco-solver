@@ -8,6 +8,9 @@ NEXT MILESTONE
 ---------------------
 
 ### Major features:
+- LCG: explanations are no longer computed during the initial propagation, where they are useless.
+  Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
+  LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
 
 ### Deprecated API (to be removed in next release):
 

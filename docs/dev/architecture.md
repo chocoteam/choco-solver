@@ -61,7 +61,8 @@ Any state of a propagator that must be restored on backtrack has to be stored in
 - `org.chocosolver.sat`: an embedded MiniSat (`MiniSat`, `Clause`, `Reason`, ...), used for clauses
   and as the core of Lazy Clause Generation.
 - In LCG mode (`solver.isLCG()`), every domain modification must come with an explanation (`Reason`),
-  see [best-practices.md](best-practices.md), section 3.
+  see [best-practices.md](best-practices.md), section 3. Explanations are not computed during the initial
+  propagation, where LCG is paused (`solver.isLcgActive()` is false, see `Solver.deactivateLcg()`).
 - `org.chocosolver.lp`: linear programming support (`LinearProgram`, `MILP`).
 
 ## The `parsers` module
