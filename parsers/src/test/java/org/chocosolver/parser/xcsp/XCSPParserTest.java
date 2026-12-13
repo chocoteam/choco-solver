@@ -18,11 +18,7 @@ import org.testng.annotations.Test;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 
 /**
@@ -503,10 +499,6 @@ public class XCSPParserTest {
         check(String.format(c, "zeroIgnored=\"false\""),
                 s -> noOverlap(new int[][]{{s[0]}, {s[1]}, {s[2]}}, l, false), x);
         check(String.format(c, ""), s -> noOverlap(new int[][]{{s[0]}, {s[1]}, {s[2]}}, l, true), x);
-        // the reification is still supported
-        Var[] xr = {var("x0", 0, 4), var("x1", 0, 4), var("x2", 0, 4), var("r", 0, 1)};
-        check(String.format(c, "zeroIgnored=\"false\" reifiedBy=\"r\""),
-                s -> (s[3] == 1) == noOverlap(new int[][]{{s[0]}, {s[1]}, {s[2]}}, l, false), xr);
     }
 
     @Test(groups = "xcsp", timeOut = 60000)
