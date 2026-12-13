@@ -18,13 +18,30 @@ import org.chocosolver.util.ESat;
 import static org.chocosolver.solver.constraints.nary.cumulative.SchedulingUtils.intersect;
 
 public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
-    public static void filterDisjunction(Task before, Task after, ICause cause) throws ContradictionException {
+    public static boolean filterDisjunction(Task before, Task after, ICause cause) throws ContradictionException {
+        boolean hasFiltered = false;
         if (after.mustBePerformed()) {
-            before.updateLct(after.getLst(), cause);
+            hasFiltered |= before.updateLct(after.getLst(), cause);
         }
         if (before.mustBePerformed()) {
-            after.updateEst(before.getEct(), cause);
+            hasFiltered |= after.updateEst(before.getEct(), cause);
         }
+        return hasFiltered;
+    }
+
+    public static boolean filterDisjunctive(Task task1, Task task2, ICause cause) throws ContradictionException {
+        if (intersect(task1, task2)) {
+            if (task1.mustBePerformed()) {
+                return task2.forceToBeUnperformed(cause);
+            } else if (task2.mustBePerformed()) {
+                return task1.forceToBeUnperformed(cause);
+            }
+        } else if (task1.getLst() < task2.getEct()) { // task1 before task2
+            return filterDisjunction(task1, task2, cause);
+        } else if (task2.getLst() < task1.getEct()) { // task2 is before task1
+            return filterDisjunction(task2, task1, cause);
+        }
+        return false;
     }
 
     private static IntVar[] getVars(Task task1, Task task2) {
@@ -56,20 +73,9 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
+        filterDisjunctive(task1, task2, this);
         if (!task1.mayBePerformed() || !task2.mayBePerformed()) {
             setPassive();
-            return;
-        }
-        if (intersect(task1, task2)) {
-            if (task1.mustBePerformed()) {
-                task2.forceToBeUnperformed(this);
-            } else if (task2.mustBePerformed()) {
-                task1.forceToBeUnperformed(this);
-            }
-        } else if (task1.getLst() < task2.getEct()) { // task1 before task2
-            filterDisjunction(task1, task2, this);
-        } else if (task2.getLst() < task1.getEct()) { // task2 is before task1
-            filterDisjunction(task2, task1, this);
         }
     }
 

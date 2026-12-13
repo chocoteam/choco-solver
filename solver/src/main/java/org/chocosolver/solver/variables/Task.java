@@ -140,8 +140,7 @@ public class Task extends Propagator<IntVar> {
     }
 
     public static boolean isOffsetView(IntVar s, int d, IntVar e) {
-        if (e instanceof IntAffineView) {
-            IntAffineView<?> intOffsetView = (IntAffineView<?>) e;
+        if (e instanceof IntAffineView<?> intOffsetView) {
             if (intOffsetView.p) {
                 return intOffsetView.equals(s, 1, d);
             } else {

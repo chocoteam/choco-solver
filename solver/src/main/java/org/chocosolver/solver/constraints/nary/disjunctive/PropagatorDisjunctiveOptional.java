@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import static org.chocosolver.solver.constraints.nary.cumulative.SchedulingUtils.intersect;
+import static org.chocosolver.solver.constraints.nary.disjunctive.PropDisjunctiveTwoTasks.filterDisjunctive;
 
 /**
  * Propagator for the Disjunctive constraint on optional tasks.
@@ -45,6 +46,8 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
     private final boolean shouldRecomputePerformed;
     private final Task[] tasks;
     private final List<Integer> indexes;
+    private final List<Task> performedTasks;
+    private final List<Task> performedMirrorTasks;
     private final List<Task> performedAndOptionalTasks;
     private final List<Task> performedAndOptionalMirrorTasks;
     private final List<Integer> indexesWithOptional;
@@ -67,6 +70,8 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
         this.lctBeforeNotLast = new int[tasks.length];
         this.lctAfterNotLast = new int[tasks.length];
         this.indexes = new ArrayList<>(tasks.length);
+        this.performedTasks = new ArrayList<>(tasks.length);
+        this.performedMirrorTasks = new ArrayList<>(tasks.length);
         this.performedAndOptionalTasks = new ArrayList<>(tasks.length);
         this.performedAndOptionalMirrorTasks = new ArrayList<>(tasks.length);
         this.indexesWithOptional = new ArrayList<>(tasks.length);
@@ -84,6 +89,12 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
     private boolean edgeFinding(List<Task> tasks) throws ContradictionException {
         boolean hasFiltered = false;
         thetaLambdaTree.init(tasks, true);
+        queueOptional.clear();
+        for (int i = 0; i < tasks.size(); i++) {
+            if (tasks.get(i).mustBePerformed()) {
+                queueOptional.add(i);
+            }
+        }
         queueOptional.sort(Comparator.comparingInt(i -> -tasks.get(i).getLct()));
         int q = 0;
         int j = queueOptional.get(q);
@@ -198,6 +209,24 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
         return hasFiltered;
     }
 
+    private boolean filterTwoByTwo() throws ContradictionException {
+        boolean hasFiltered = false;
+        for (int i = 0; i < tasks.length; ++i) {
+            Task taski = tasks[i];
+            if (!taski.mayBePerformed()) {
+                continue;
+            }
+            for (int j = i + 1; j < tasks.length; ++j) {
+                Task taskj = tasks[j];
+                if (!taskj.mayBePerformed()) {
+                    continue;
+                }
+                hasFiltered = filterDisjunctive(taski, taskj, this);
+            }
+        }
+        return hasFiltered;
+    }
+
     @Override
     public void propagate(int evtmask) throws ContradictionException {
         computeMustBePerformedTasks();
@@ -206,14 +235,16 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
             while (hasFiltered) {
                 while (hasFiltered) {
                     while (hasFiltered) {
+                        hasFiltered = filterTwoByTwo();
                         overloadChecking();
-                        hasFiltered = detectablePrecedences(performedAndOptionalTasks)
-                                      || detectablePrecedences(performedAndOptionalMirrorTasks);
+                        hasFiltered |= detectablePrecedences(performedAndOptionalTasks);
+                        hasFiltered |= detectablePrecedences(performedAndOptionalMirrorTasks);
                     }
-                    hasFiltered = notFirstNotLast(performedAndOptionalTasks)
-                                  || notFirstNotLast(performedAndOptionalMirrorTasks);
+                    hasFiltered = notFirstNotLast(performedAndOptionalTasks);
+                    hasFiltered |= notFirstNotLast(performedAndOptionalMirrorTasks);
                 }
-                hasFiltered = edgeFinding(performedAndOptionalTasks) || edgeFinding(performedAndOptionalMirrorTasks);
+                hasFiltered = edgeFinding(performedTasks);
+                hasFiltered |= edgeFinding(performedMirrorTasks);
             }
         }
     }
@@ -269,6 +300,8 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
         if (shouldRecomputePerformed || model.getSolver().getNodeCount() == 0) {
             indexes.clear();
             indexesWithOptional.clear();
+            performedTasks.clear();
+            performedMirrorTasks.clear();
             performedAndOptionalTasks.clear();
             performedAndOptionalMirrorTasks.clear();
             for (int i = 0; i < tasks.length; i++) {
@@ -276,6 +309,10 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
                     indexesWithOptional.add(performedAndOptionalTasks.size());
                     performedAndOptionalTasks.add(tasks[i]);
                     performedAndOptionalMirrorTasks.add(tasks[i].getMirror());
+                    if (tasks[i].mustBePerformed()) {
+                        performedTasks.add(tasks[i]);
+                        performedMirrorTasks.add(tasks[i].getMirror());
+                    }
                 }
             }
         }

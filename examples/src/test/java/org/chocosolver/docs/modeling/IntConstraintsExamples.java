@@ -223,6 +223,45 @@ public class IntConstraintsExamples {
     }
 
     @Test(groups = "1s")
+    public void disjunctive() {
+        Model model = new Model();
+        IntVar[] starts = model.intVarArray("start", 4, 0, 20);
+        int[] durations = {2, 3, 1, 4};
+        // tag::disjunctive[]
+        Task[] tasks = new Task[4];
+        for (int i = 0; i < tasks.length; i++) {
+            tasks[i] = model.taskVar(starts[i], durations[i]);
+        }
+        model.disjunctive(tasks).post();
+        // end::disjunctive[]
+        Assert.assertTrue(model.getSolver().solve());
+        for (int i = 0; i < 4; i++) {
+            for (int j = i + 1; j < 4; j++) {
+                Assert.assertTrue(tasks[i].getEnd().getValue() <= tasks[j].getStart().getValue()
+                                  || tasks[j].getEnd().getValue() <= tasks[i].getStart().getValue());
+            }
+        }
+    }
+
+    @Test(groups = "1s")
+    public void intersection() {
+        Model model = new Model();
+        // tag::intersection[]
+        // Determines the intersection duration between two tasks
+        OptionalTask[] tasks = new OptionalTask[3];
+        for (int i = 0; i < tasks.length; i++) {
+            tasks[i] = model.taskVar(model.intVar("start" + i, 0, 20), 10, model.boolVar("mode" + i));
+        }
+        IntVar inter1 = model.intersection(tasks[0], tasks[1]);
+        IntVar inter2 = model.intersection(tasks[1], tasks[2]);
+        // Enforce the intersection between following tasks be at least 5 if the tasks are performed
+        model.arithm(inter1, ">=", 5).post();
+        model.arithm(inter2, ">=", 5).post();
+        // end::intersection[]
+        Assert.assertTrue(model.getSolver().solve());
+    }
+
+    @Test(groups = "1s")
     public void alternative() {
         Model model = new Model();
         // tag::alternative[]

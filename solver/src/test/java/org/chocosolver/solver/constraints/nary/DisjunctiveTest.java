@@ -27,6 +27,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.chocosolver.solver.TestUtils.testBounds;
+
 public class DisjunctiveTest {
     private static void listPartRec(List<List<Task>> res, Task[] allTasks, List<Task> current, int remainingSize) {
         if (remainingSize == 0) {
@@ -193,6 +195,67 @@ public class DisjunctiveTest {
     @Test(groups = "1s", timeOut = 60000, dataProvider = "detectablePrecedencesFilters")
     void testDetectablePrecedences(FilteringInstance filteringInstance) {
         propagationTest(filteringInstance);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    void testDisjunctiveWithZeroDurationTasks() {
+        Model model = new Model();
+        Task task1 = model.taskVar(model.intVar("start[0]", 3, 3), 0);
+        Task task2 = model.taskVar(model.intVar("start[1]", 0, 20), model.intVar("duration[1]", 5, 10), model.intVar("end[1]", 0, 20));
+        Task task3 = model.taskVar(model.intVar("start[2]", 17, 17), 0);
+        Task task4 = model.taskVar(model.intVar("start[3]", 23, 27), 5);
+        Task task5 = model.taskVar(model.intVar("start[4]", 27, 27), 0);
+
+        model.disjunctive(task1, task2, task3, task4, task5).post();
+        task1.post();
+        task2.post();
+        task3.post();
+        task4.post();
+        task5.post();
+        try {
+            model.getSolver().propagate();
+
+            testBounds(task2, 3, 12, 8, 17);
+        } catch (ContradictionException ex) {
+            Assert.fail();
+        }
+
+        while (model.getSolver().solve()) {
+        }
+        Assert.assertEquals(model.getSolver().getSolutionCount(), 45);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    void testDisjunctiveWithZeroDurationTasksOptional() {
+        Model model = new Model();
+        Task task1 = model.taskVar(model.intVar("start[0]", 3, 3), 0);
+        Task task2 = model.taskVar(model.intVar("start[1]", 0, 20), model.intVar("duration[1]", 5, 10), model.intVar("end[1]", 0, 20), true);
+        Task task3 = model.taskVar(model.intVar("start[2]", 17, 17), 0);
+        Task task4 = model.taskVar(model.intVar("start[3]", 23, 26), 5, true);
+        Task task5 = model.taskVar(model.intVar("start[4]", 27, 27), 0);
+
+        model.disjunctive(task1, task2, task3, task4, task5).post();
+        task1.post();
+        task2.post();
+        task3.post();
+        task4.post();
+        task5.post();
+        try {
+            model.getSolver().propagate();
+
+            testBounds(task2, 3, 12, 8, 17);
+            Assert.assertTrue(task2.mayBePerformed());
+            Assert.assertFalse(task2.mustBePerformed());
+
+            Assert.assertFalse(task4.mayBePerformed());
+        } catch (ContradictionException ex) {
+            Assert.fail(ex.toString());
+        }
+
+        model.getSolver().setSearch(model.smallest(new Task[]{task2, task4}));
+        while (model.getSolver().solve()) {
+        }
+        Assert.assertEquals(model.getSolver().getSolutionCount(), 46);
     }
 
     @DataProvider

@@ -146,7 +146,8 @@ You can also use an array of variables as the second argument.
 
 ## Scheduling constraints
 
-Scheduling problems can be modelled using Task variables and scheduling constraints, such as cumulative, alternative and span.  
+Scheduling problems can be modelled using Task variables and scheduling constraints, such as cumulative, disjunctive, 
+intersect, alternative and span.  
 A task represents the entity that should be scheduled, where it is unknown when the task starts and optionally how long it lasts.  
 The cumulative constraint limits the number of concurrent tasks.  
 The alternative and span constraints link a task to a set of optional tasks.  
@@ -202,6 +203,20 @@ $start[i] + duration[i] \leq start[j]$ or $start[j] + duration[j] \leq start[i]$
 
 The cumulative constraint does not enforce a specific order of tasks. Define additional constraints between the variables for this if needed.
 
+### `Disjunctive` constraint
+
+The disjunctive constraint ensures that there are no overlapping `Tasks` among a collection of tasks.
+Beware that the disjunctive constraint takes into account tasks with duration equal to 0.
+If you want to ignore such tasks, use the cumulative constraint with a capacity equal to 1 and heights variables equal to 1 for each task
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/IntConstraints" "disjunctive" >}}
+{{< /tabpane >}}
+
+Solving this will result in the 4 tasks not overlapping: for any two tasks $i$ and $j$, either
+$start[i] + duration[i] \leq start[j]$ or $start[j] + duration[j] \leq start[i]$.
+
+The disjunctive constraint does not enforce a specific order of tasks. Define additional constraints between the variables for this if needed.
 
 ### `Alternative` constraint
 
@@ -217,6 +232,21 @@ With `model.alternative(tasks, true)`, several tasks can be performed, provided 
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/IntConstraints" "alternative" >}}
+{{< /tabpane >}}
+
+### `Intersection` constraint
+
+The intersection constraint links two tasks and an integer variable that is equals to the intersection duration between the two tasks if they are performed.  
+Let inter be an `IntVar` and task1 and task2 be `Task`. `model.intersection(task1, task2, inter)` ensures that either
+
+- `task1` is not performed or `task2` is not performed, or
+- `task1` and `task2` are not intersecting and `inter` = 0, or
+- `inter` is equal to the intersection duration of `task1` and `task2`.
+
+`model.intersection(task1, task2)` creates and returns the intersection variable `inter`.
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/IntConstraints" "intersection" >}}
 {{< /tabpane >}}
 
 ### `Span` constraint

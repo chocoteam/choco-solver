@@ -50,9 +50,9 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return Arrays.stream(tasks).filter(Task::mayBePerformed).toArray(Task[]::new);
     }
 
-    /////////////////////////////////////////////////////////////////////////////
-    //////////////////////////////// ALTERNATIVE ////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
+    /****************************************************************************
+     *                                ALTERNATIVE                               *
+     ****************************************************************************/
 
     /**
      * Creates a task that is the alternative over the tasks in parameters. Either : <ul>
@@ -162,9 +162,9 @@ public interface ISchedulingFactory extends ISelf<Model> {
         );
     }
 
-    /////////////////////////////////////////////////////////////////////////////
-    //////////////////////////////// CUMULATIVE /////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
+    /****************************************************************************
+     *                                CUMULATIVE                                *
+     ****************************************************************************/
 
     /**
      * Creates a cumulative constraint: Enforces that at each point in time,
@@ -295,9 +295,9 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return cumulative(tasks, h, ref().intVar(capacity));
     }
 
-    /////////////////////////////////////////////////////////////////////////////
-    //////////////////////////////// DISJUNCTIVE ////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
+    /****************************************************************************
+    *                                DISJUNCTIVE                                *
+    ****************************************************************************/
 
     /**
      * Creates a disjunctive constraint between the two tasks, <i>i.e.</i> <ul>
@@ -350,9 +350,9 @@ public interface ISchedulingFactory extends ISelf<Model> {
         }
     }
 
-    /////////////////////////////////////////////////////////////////////////////
-    //////////////////////////////// INTERSECTION ///////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
+    /****************************************************************************
+     *                               INTERSECTION                               *
+     ****************************************************************************/
 
     /**
      * Creates an intersection variable respecting the {@link ISchedulingFactory#intersection(Task, Task, IntVar)}
@@ -415,9 +415,9 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return new Constraint(ConstraintsName.TASKINTERSECTION, new PropIntersect(task1, task2, intersection));
     }
 
-    /////////////////////////////////////////////////////////////////////////////
-    ////////////////////////////////// SEARCH ///////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
+    /****************************************************************************
+     *                                  SEARCH                                  *
+     ****************************************************************************/
 
     static IntVar[] extractVars(final Task[] tasks, final Function<Task, IntVar> function) {
         return Arrays.stream(tasks).map(function).toArray(IntVar[]::new);
@@ -437,6 +437,25 @@ public interface ISchedulingFactory extends ISelf<Model> {
 
     static BoolVar[] extractPerformedVars(final Task[] tasks) {
         return Arrays.stream(tasks).map(Task::getPerformed).toArray(BoolVar[]::new);
+    }
+
+    static IntVar[] extractUninstantiatedVariables(final Task[] tasks) {
+        List<IntVar> vars = new ArrayList<>();
+        for (int i = 0; i < tasks.length; ++i) {
+            if (tasks[i].mayBePerformed() && !tasks[i].mustBePerformed()) {
+                vars.add(tasks[i].getPerformed());
+            }
+            if (!tasks[i].isStartInstantiated()) {
+                vars.add(tasks[i].getStart());
+            }
+            if (!tasks[i].isEndInstantiated()) {
+                vars.add(tasks[i].getEnd());
+            }
+            if (!tasks[i].isDurationInstantiated()) {
+                vars.add(tasks[i].getDuration());
+            }
+        }
+        return vars.toArray(IntVar[]::new);
     }
 
     /**
@@ -497,26 +516,11 @@ public interface ISchedulingFactory extends ISelf<Model> {
         }
     }
 
-    /**
-     * Builds a strategy that selects the task's start with the smallest lower bound (in case of equality, it selects the task with the smallest end's lower bound).
-     *
-     * @param tasks the tasks
-     * @return the strategy
-     */
     default IntStrategy smallest(final Task[] tasks) {
         return smallest(tasks, ArbitrationRule.MIN_ECT);
     }
 
     default IntStrategy smallest(final Task[] tasks, final ArbitrationRule arbitrationRule) {
-        List<IntVar> vars = new ArrayList<>();
-        for (int i = 0; i < tasks.length; ++i) {
-            if (tasks[i] instanceof OptionalTask optionalTask) {
-                vars.add(optionalTask.getPerformed());
-            }
-            vars.add(tasks[i].getStart());
-            vars.add(tasks[i].getDuration());
-            vars.add(tasks[i].getEnd());
-        }
         return Search.intVarSearch(
                 variables -> {
                     int idx = -1;
@@ -537,7 +541,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
                     }
                 },
                 new IntDomainMin(),
-                vars.toArray(IntVar[]::new)
+                extractUninstantiatedVariables(tasks)
         );
     }
 
@@ -554,9 +558,9 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return null;
     }
 
-    /////////////////////////////////////////////////////////////////////////////
-    /////////////////////////////////// SPAN ////////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////
+    /****************************************************************************
+     *                                   SPAN                                   *
+     ****************************************************************************/
 
     /**
      * Creates a task that is the span over the tasks in parameters. Either : <ul>
