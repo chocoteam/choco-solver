@@ -10,9 +10,11 @@ NEXT MILESTONE
 ### Major features:
 
 - Add the scheduling constraints `alternative` and `span`, which link a (optional) task to a set of optional tasks (#1280). With LCG, they are decomposed into clauses, since their propagators do not explain their filtering.
-- Add the scheduling constraints `disjunctive` and `intersection`.
+- Add the scheduling constraints `disjunctive` and `intersection` (#1280).
 
 ### Deprecated API (to be removed in next release):
+
+- `Task.forceToBeOptional(ICause)` and `Task.forceToBeOptional(ICause, Reason)`: use `forceToBeUnperformed`, which names what it does (#1280)
 
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
@@ -133,7 +135,6 @@ See [milestone 6.0.4](https://github.com/chocoteam/choco-solver/milestone/45)
 ### Deprecated API (to be removed in next release):
 - `Model.setSeed(long)`: declare the seed in the settings with `SettingsBuilder.setSeed(long)`
 - `IntDomainMiddle(ToDoubleFunction, boolean)`: the function was ignored, use `IntDomainMiddle(boolean)`
-- `Task.forceToBeOptional(ICause)` and `Task.forceToBeOptional(ICause, Reason)`: use `forceToBeUnperformed`, which names what it does (#1280)
 
 ### Other closed issues and pull requests:
 See [milestone 6.0.3](https://github.com/chocoteam/choco-solver/milestone/44)
