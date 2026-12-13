@@ -41,7 +41,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return Arrays.stream(tasks).filter(Task::mayBePerformed).toArray(Task[]::new);
     }
 
-    /****************************************************************************
+    /* **************************************************************************
      *                                ALTERNATIVE                               *
      ****************************************************************************/
 
@@ -150,7 +150,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         );
     }
 
-    /****************************************************************************
+    /* **************************************************************************
      *                                CUMULATIVE                                *
      ****************************************************************************/
 
@@ -280,7 +280,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return cumulative(tasks, h, ref().intVar(capacity));
     }
 
-    /****************************************************************************
+    /* **************************************************************************
     *                                DISJUNCTIVE                                *
     ****************************************************************************/
 
@@ -335,7 +335,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         }
     }
 
-    /****************************************************************************
+    /* **************************************************************************
      *                               INTERSECTION                               *
      ****************************************************************************/
 
@@ -400,7 +400,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return new Constraint(ConstraintsName.TASKINTERSECTION, new PropIntersect(task1, task2, intersection));
     }
 
-    /****************************************************************************
+    /* **************************************************************************
      *                                  SEARCH                                  *
      ****************************************************************************/
 
@@ -510,13 +510,14 @@ public interface ISchedulingFactory extends ISelf<Model> {
                 variables -> {
                     int idx = -1;
                     for (int i = 0; i < tasks.length; i++) {
-                        if (tasks[i].mayBePerformed() && !tasks[i].isInstantiated()) {
-                            if (idx == -1
+                        if (tasks[i].mayBePerformed()
+                            && !tasks[i].isInstantiated()
+                            && (idx == -1
                                 || tasks[i].getEst() < tasks[idx].getEst()
                                 || tasks[i].getEst() == tasks[idx].getEst() && before(tasks[i], tasks[idx], arbitrationRule)
-                            ) {
-                                idx = i;
-                            }
+                            )
+                        ) {
+                            idx = i;
                         }
                     }
                     if (idx == -1) {
@@ -543,7 +544,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         return null;
     }
 
-    /****************************************************************************
+    /* **************************************************************************
      *                                   SPAN                                   *
      ****************************************************************************/
 

@@ -1782,49 +1782,41 @@ public class XCSPParser implements XCallbacks2 {
 
     @Override
     public void buildCtrNoOverlap(String id, XVariables.XVarInteger[] origins, int[] lengths, boolean zeroIgnored) {
-        // disjunctive
-        model.cumulative(
+        if (!zeroIgnored && IntStream.of(lengths).anyMatch(l -> l == 0)) {
+            model.disjunctive(
                 IntStream.range(0, origins.length)
-                        .mapToObj(i -> model.taskVar(var(origins[i]), lengths[i]))
-                        .toArray(Task[]::new),
+                         .mapToObj(i -> model.taskVar(var(origins[i]), lengths[i]))
+                         .toArray(Task[]::new)
+            ).post();
+        } else {
+            model.cumulative(
+                IntStream.range(0, origins.length)
+                         .mapToObj(i -> model.taskVar(var(origins[i]), lengths[i]))
+                         .toArray(Task[]::new),
                 model.intVarArray(origins.length, 1, 1),
                 model.intVar(1)
-        ).post();
-        if (!zeroIgnored && IntStream.of(lengths).anyMatch(l -> l == 0)) {
-            noOverlapOfZeroLengthTasks(vars(origins), IntStream.of(lengths).mapToObj(model::intVar).toArray(IntVar[]::new));
+            ).post();
         }
     }
 
     @Override
     public void buildCtrNoOverlap(String id, XVariables.XVarInteger[] origins, XVariables.XVarInteger[] lengths, boolean zeroIgnored) {
-        // disjunctive
-        model.cumulative(
-                IntStream.range(0, origins.length)
-                        .mapToObj(i -> model.taskVar(var(origins[i]), var(lengths[i])))
-                        .toArray(Task[]::new),
-                model.intVarArray(origins.length, 1, 1),
-                model.intVar(1)
-        ).post();
         IntVar[] ls = vars(lengths);
         if (!zeroIgnored && Arrays.stream(ls).anyMatch(l -> l.getLB() <= 0)) {
-            noOverlapOfZeroLengthTasks(vars(origins), ls);
+            model.disjunctive(
+                IntStream.range(0, origins.length)
+                         .mapToObj(i -> model.taskVar(var(origins[i]), var(lengths[i])))
+                         .toArray(Task[]::new)
+            ).post();
+        } else {
+            model.cumulative(
+                IntStream.range(0, origins.length)
+                         .mapToObj(i -> model.taskVar(var(origins[i]), var(lengths[i])))
+                         .toArray(Task[]::new),
+                model.intVarArray(origins.length, 1, 1),
+                model.intVar(1)
+            ).post();
         }
-    }
-
-    /**
-     * The cumulative constraint posted for a noOverlap in one dimension ignores the tasks of length 0.
-     * With zeroIgnored="false", such a task must not start strictly inside another task:
-     * a diffN on a single row, which does not ignore the boxes of width 0, ensures it.
-     *
-     * @param origins the origins of the tasks
-     * @param lengths the lengths of the tasks
-     */
-    private void noOverlapOfZeroLengthTasks(IntVar[] origins, IntVar[] lengths) {
-        IntVar[] zeros = new IntVar[origins.length];
-        IntVar[] ones = new IntVar[origins.length];
-        Arrays.fill(zeros, model.intVar(0));
-        Arrays.fill(ones, model.intVar(1));
-        model.diffN(origins, zeros, lengths, ones, false).post();
     }
 
     @Override
