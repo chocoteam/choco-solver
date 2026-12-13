@@ -207,11 +207,6 @@ public class DisjunctiveTest {
         Task task5 = model.taskVar(model.intVar("start[4]", 27, 27), 0);
 
         model.disjunctive(task1, task2, task3, task4, task5).post();
-        task1.post();
-        task2.post();
-        task3.post();
-        task4.post();
-        task5.post();
         try {
             model.getSolver().propagate();
 
@@ -235,11 +230,6 @@ public class DisjunctiveTest {
         Task task5 = model.taskVar(model.intVar("start[4]", 27, 27), 0);
 
         model.disjunctive(task1, task2, task3, task4, task5).post();
-        task1.post();
-        task2.post();
-        task3.post();
-        task4.post();
-        task5.post();
         try {
             model.getSolver().propagate();
 

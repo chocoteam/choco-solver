@@ -181,13 +181,11 @@ public class IntConstraintsExamples {
         IntVar end = model.intVar("end", 0, 20);
         // tag::taskEnd[]
         Task task2 = model.taskVar(start, duration, end);
-        task2.post(); // start + duration = end
         // end::taskEnd[]
         IntVar varDuration = model.intVar("varDuration", 1, 5);
         IntVar end2 = model.intVar("end2", 0, 20);
         // tag::taskVarDuration[]
         Task task3 = model.taskVar(start, varDuration, end2);
-        task3.post(); // start + varDuration = end2
         // end::taskVarDuration[]
         // tag::taskBounds[]
         // earliest start, latest start, duration, earliest end, latest end

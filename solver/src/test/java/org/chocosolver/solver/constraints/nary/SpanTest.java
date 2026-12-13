@@ -444,8 +444,8 @@ public class SpanTest {
                 }
             }
             // 2^n solutions when reified = true
-            // XXXXX solutions when reified = false : (|dom(alter_start)| x |dom(alter_duration)| x |dom(alter_end)| + 1) x |dom(performed[0])| x ... x |dom(performed[n-1])|
-            Assert.assertEquals(model.getSolver().getSolutionCount(), 9010L * ((int) Math.pow(2, n)) + ((int) Math.pow(2, n)));
+            // XXXXX solutions when reified = false : (|dom(span_start)| x |dom(span_duration)| + 1) x |dom(performed[0])| x ... x |dom(performed[n-1])|
+            Assert.assertEquals(model.getSolver().getSolutionCount(), 274L * ((int) Math.pow(2, n)) + ((int) Math.pow(2, n)));
         }
     }
 

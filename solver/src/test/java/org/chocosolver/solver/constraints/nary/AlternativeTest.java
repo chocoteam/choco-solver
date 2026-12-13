@@ -531,8 +531,8 @@ public class AlternativeTest {
                 }
             }
             // n+1 solutions when reified = true
-            // XXXXX solutions when reified = false : (|dom(alter_start)| x |dom(alter_duration)| x |dom(alter_end)| + 1) x |dom(performed[0])| x ... x |dom(performed[n-1])|
-            Assert.assertEquals(model.getSolver().getSolutionCount(), 3745L * ((int) Math.pow(2, n)) + (n + 1));
+            // XXXXX solutions when reified = false : (|dom(alter_start)| x |dom(alter_duration)| + 1) x |dom(performed[0])| x ... x |dom(performed[n-1])|
+            Assert.assertEquals(model.getSolver().getSolutionCount(), 157L * ((int) Math.pow(2, n)) + (n + 1));
         }
     }
 

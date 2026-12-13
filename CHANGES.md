@@ -11,6 +11,7 @@ NEXT MILESTONE
 
 - Add the scheduling constraints `alternative` and `span`, which link a (optional) task to a set of optional tasks (#1280). With LCG, they are decomposed into clauses, since their propagators do not explain their filtering.
 - Add the scheduling constraints `disjunctive` and `intersection` (#1280).
+- `Task` and `OptionalTask` are automatically posted when created (#1280).
 
 ### Deprecated API (to be removed in next release):
 

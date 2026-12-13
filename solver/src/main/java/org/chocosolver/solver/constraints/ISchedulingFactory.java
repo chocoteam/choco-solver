@@ -24,7 +24,6 @@ import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.OptionalTask;
 import org.chocosolver.solver.variables.Task;
-import org.chocosolver.util.tools.ArrayUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,14 +37,6 @@ import java.util.function.Function;
  * @since 17/08/2021
  */
 public interface ISchedulingFactory extends ISelf<Model> {
-    static Propagator<IntVar>[] tasksToBePosted(Task[] tasks) {
-        return Arrays.stream(tasks).filter(p -> !p.isPassive()).toArray(Propagator[]::new);
-    }
-
-    static Propagator<IntVar>[] tasksToBePosted(Task[] tasks, Task task) {
-        return tasksToBePosted(ArrayUtils.append(tasks, new Task[]{task}));
-    }
-
     static Task[] tasksForConstraint(Task[] tasks) {
         return Arrays.stream(tasks).filter(Task::mayBePerformed).toArray(Task[]::new);
     }
@@ -152,10 +143,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
             ConstraintsName.ALTERNATIVE,
             new Constraint(
                 ConstraintsName.ALTERNATIVE,
-                ArrayUtils.append(
-                    tasksToBePosted(tasks, alter),
-                    new Propagator[]{new PropAlternative(alter, tasksForConstraint, varN)}
-                )
+                new PropAlternative(alter, tasksForConstraint, varN)
             ),
             ref().sum(Arrays.stream(tasksForConstraint).map(Task::getPerformed).toArray(BoolVar[]::new), "=", varN),
             ref().sum(Arrays.stream(tasksForConstraint).map(Task::getPerformed).toArray(BoolVar[]::new), ">=", alter.getPerformed())
@@ -244,11 +232,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
             }
         }
         if (tasksToKeep.isEmpty()) {
-            final Constraint positive = ref().arithm(capacity, ">=", 0);
-            // no task consumes the resource, but start + duration = end must still hold for each task
-            final Propagator<?>[] relations = Arrays.stream(tasks).filter(p -> !p.isPassive()).toArray(Propagator[]::new);
-            return relations.length == 0 ? positive
-                    : Constraint.merge(ConstraintsName.CUMULATIVE, positive, new Constraint(ConstraintsName.CUMULATIVE, relations));
+            return ref().arithm(capacity, ">=", 0);
         }
         final Task[] keptTasks = new Task[tasksToKeep.size()];
         final IntVar[] keptHeights = new IntVar[tasksToKeep.size()];
@@ -260,10 +244,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
             new PropagatorCumulative(keptTasks, keptHeights, capacity, energyNaive, disjunctiveEnergyNaive);
         return new Constraint(
             ConstraintsName.CUMULATIVE,
-            ArrayUtils.append(
-                tasksToBePosted(tasks),
-                new Propagator[]{prop}
-            )
+            prop
         );
     }
 
@@ -642,10 +623,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
             ConstraintsName.SPAN,
             new Constraint(
                 ConstraintsName.SPAN,
-                ArrayUtils.append(
-                    tasksToBePosted(tasks, span),
-                    new Propagator[]{new PropSpan(span, tasksForConstraint, varN)}
-                )
+                new PropSpan(span, tasksForConstraint, varN)
             ),
             ref().sum(Arrays.stream(tasksForConstraint).map(Task::getPerformed).toArray(BoolVar[]::new), "=", varN),
             ref().sum(Arrays.stream(tasksForConstraint).map(Task::getPerformed).toArray(BoolVar[]::new), ">=", span.getPerformed())
