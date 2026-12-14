@@ -98,7 +98,7 @@ public class AlgoAllDiffAC implements IAlldifferentAlgorithm {
         in = new BitSet(n2);
         SCCfinder = new StrongConnectivityFinder(digraph);
         order = ArrayUtils.array(0, n - 1);
-        if (aCause.lcg()) {
+        if (aCause.getModel().getSolver().isLCG()) {
             set = new IntIterableRangeSet();
             sorter = new ArraySort<>(n, false, true);
         }

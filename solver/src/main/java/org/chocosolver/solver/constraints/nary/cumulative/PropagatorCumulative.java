@@ -142,7 +142,7 @@ public class PropagatorCumulative extends Propagator<IntVar> {
             mapTaskToHeight.put(tasks[i], heights[i]);
         }
         // Specific data structures for generating the explanations
-        if (lcg()) {
+        if (model.getSolver().isLCG()) {
             literals = new TIntArrayList(4 * tasks.length + 3);
         } else {
             literals = null;

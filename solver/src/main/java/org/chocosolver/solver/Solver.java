@@ -1143,16 +1143,35 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * root-level deductions are never used by the conflict analysis.
      * </p>
      * <p>
-     * Use with care: a deduction made while LCG is paused has no explanation,
-     * so it must not be part of a conflict analysed later (i.e., it must hold at root level).
+     * <b>Use with care</b>: a deduction made while LCG is paused has no explanation.
+     * The conflict analysis treats it as a root-level fact, so it must actually hold at root level.
+     * Pausing LCG below the root node (i.e., during search, after a decision has been made) leads to
+     * unsound learnt clauses, hence wrong results (missed solutions, wrong optimality proofs).
+     * This method is public for advanced uses only, such as filtering the root node
+     * without explanations; no check is made.
      * </p>
+     * <p>
+     * A propagator must not rely on this state in its constructor: allocate LCG data structures
+     * when {@link #isLCG()} is true, not when {@link Propagator#lcg()} is true.
+     * </p>
+     *
+     * @see #reactivateLcg()
+     * @see #isLcgActive()
      */
     public void deactivateLcg() {
         lcgPaused = true;
     }
 
     /**
-     * Resume LCG after a call to {@link #deactivateLcg()}.
+     * Resume LCG after a call to {@link #deactivateLcg()}:
+     * from now on, propagators compute explanations again.
+     * <p>
+     * <b>Use with care</b>: resuming LCG does not explain the deductions made while it was paused.
+     * They are still treated as root-level facts, so call this method before any decision is made
+     * on top of deductions that do not hold at root level.
+     * Each call to {@link #deactivateLcg()} should be paired with a call to this method,
+     * typically in a <code>finally</code> block.
+     * </p>
      */
     public void reactivateLcg() {
         lcgPaused = false;
