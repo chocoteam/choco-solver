@@ -417,7 +417,7 @@ public class AlgoAllDiffBimodal implements IAlldifferentAlgorithm {
             // The unique value of the SCC is necessarily matched, otherwise it would have been in the same SCC as t_node
             var = matching.getMatchV(val);
             //NOTE: We can force the instantiation of var only if we do not use LCG, otherwise we remove the other values one by one and generate the corresponding explanations
-            if (!vars[var].getModel().getSolver().isLCG()) {
+            if (!aCause.lcg()) {
                 val = tarjanStack[rootIndex];
                 if (vars[var].getDomainSize() > 1) {pruned = true;}
                 vars[var].instantiateTo(val, aCause);
@@ -433,7 +433,7 @@ public class AlgoAllDiffBimodal implements IAlldifferentAlgorithm {
                     var = matching.getMatchV(val);
 
                     //NOTE: we don't keep the bound update when using LCG
-                    if (!vars[var].getModel().getSolver().isLCG() && vars[var].updateBounds(minValueSCC, maxValueSCC, aCause)) { // All values outside [minValueSCC, maxValueSCC] can not be present in the discovered SCC, and thus are pruned from the domain of every variable of the SCC
+                    if (!aCause.lcg() && vars[var].updateBounds(minValueSCC, maxValueSCC, aCause)) { // All values outside [minValueSCC, maxValueSCC] can not be present in the discovered SCC, and thus are pruned from the domain of every variable of the SCC
                         pruned = true;
                     }
 
@@ -462,7 +462,7 @@ public class AlgoAllDiffBimodal implements IAlldifferentAlgorithm {
                                 }
                             }
                         } else { // If the domain is not enumerated but is an interval, then we prune the bounds in the right order
-                            assert !vars[var].getModel().getSolver().isLCG() : "not compatible with LCG yet";
+                            assert !aCause.lcg() : "not compatible with LCG yet";
                             // Iterate over the interval from left to right until we reach a value that we can not prune
                             int ub = vars[var].getUB();
                             boolean boundPruned = true;
@@ -496,7 +496,7 @@ public class AlgoAllDiffBimodal implements IAlldifferentAlgorithm {
 
     public void generatePruningExplanation(int sourceVar, int destinationVal) throws ContradictionException {
         Reason reason = Reason.undef();
-        if (vars[sourceVar].getModel().getSolver().isLCG()) {
+        if (aCause.lcg()) {
             int minValSCC = maxValue;
             int maxValSCC = minValue;
             int scc = getSCC(destinationVal);

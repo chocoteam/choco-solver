@@ -290,7 +290,7 @@ public class PropagatorCumulative extends Propagator<IntVar> {
      * @throws ContradictionException when a filtering error is encountered
      */
     private void buildProfile() throws ContradictionException {
-        profile.buildProfile(tasks, heights, activeTasks);
+        profile.buildProfile(tasks, heights, activeTasks, lcg());
         int idxRectMaxHeight = 0;
         for (int j = 0; j < profile.size(); j++) {
             if (profile.getHeightRectangle(idxRectMaxHeight) < profile.getHeightRectangle(j)) {

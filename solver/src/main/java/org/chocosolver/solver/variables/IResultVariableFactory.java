@@ -192,7 +192,7 @@ public interface IResultVariableFactory extends ISelf<Model> {
 		}
 		IntVar result;
 		// large tables
-		if (n > 50 && index.hasEnumeratedDomain() && !ref().getSettings().isLCG()) {
+		if (n > 50 && index.hasEnumeratedDomain() && !ref().getSolver().isLCG()) {
 			// table reduction by merging same value cells
 			if (nbValues * 10 < n) {
 				result = index.getModel().intVar(name, table);

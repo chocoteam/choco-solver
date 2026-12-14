@@ -174,7 +174,7 @@ public class AlgoAllDiffBC {
                 t[z] = j;
             }
             pathset(t, minrank + 1, z, z);
-            if (d[z] < bounds[z] - bounds[maxrank] && !aCause.getModel().getSolver().isLCG()) {
+            if (d[z] < bounds[z] - bounds[maxrank] && !aCause.lcg()) {
                 aCause.fails();
             }
             if (h[minrank] > minrank) {
@@ -198,7 +198,7 @@ public class AlgoAllDiffBC {
 
     // explain the failure of the lower bound filtering
     private Reason explainLower(int hall_min, int hall_max, int w, int i) {
-        if (aCause.getModel().getSettings().isLCG()) {
+        if (aCause.lcg()) {
             // here both k and hall_min are decreasing, stop when k catches up
             for (int k = w; bounds[k] > hall_min; --k) {
                 for (int l = bucket[k]; l >= 0; l = intervals[l].next) {
@@ -250,7 +250,7 @@ public class AlgoAllDiffBC {
                 t[z] = j;
             }
             pathset(t, maxrank - 1, z, z);
-            if (d[z] < bounds[minrank] - bounds[z] && !aCause.getModel().getSolver().isLCG()) {
+            if (d[z] < bounds[minrank] - bounds[z] && !aCause.lcg()) {
                 aCause.fails();
             }
             if (h[maxrank] < maxrank) {
@@ -273,7 +273,7 @@ public class AlgoAllDiffBC {
 
     // explain the failure of the upper bound filtering
     private Reason explainUpper(int hall_min, int hall_max, int w, int i) {
-        if (aCause.getModel().getSettings().isLCG()) {
+        if (aCause.lcg()) {
             // here both k and hall_max are increasing, stop when k catches up
             for (int k = w; bounds[k] < hall_max; ++k) {
                 for (int l = bucket[k]; l >= 0; l = intervals[l].next) {

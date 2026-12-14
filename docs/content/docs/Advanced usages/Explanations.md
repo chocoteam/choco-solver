@@ -52,9 +52,14 @@ At runtime, check if LCG is enabled with:
 ```java
 Solver solver = model.getSolver();
 if (solver.isLCG()) {
-    // LCG is active
+    // LCG is enabled
 }
 ```
+`solver.isLcgActive()` tells whether LCG is enabled and not paused.
+LCG is paused during the initial propagation and during the look-ahead of `IntDomainBest`
+(each value is tried, then its deductions are undone).
+It can also be paused and resumed by hand, with `solver.deactivateLcg()` and `solver.reactivateLcg()`,
+for deductions that hold at root level or that are undone before search goes on.
 
 
 ### How to equip a propagator with explanations?
@@ -85,7 +90,11 @@ Z.updateUpperBound(6, this, r);
 
 The `Reason.r(...)` method creates a reason object based on the literals passed as arguments.
 In this case, the reason is based on the upper bound literals of $X$ and $Y$.
-The `lcg()` method returns `true` if the LCG framework is enabled.
+The `lcg()` method returns `true` if the LCG framework is enabled and active.
+Explanations of root-level deductions, or of deductions undone right away, are useless,
+so LCG is paused during the initial propagation and during the look-ahead of `IntDomainBest`:
+there, `lcg()` returns `false` and no explanation is computed, even if `solver.isLCG()` returns `true`.
+A propagator must thus test `lcg()`, and not `solver.isLCG()`, to decide whether to compute a reason.
 The `Reason.undef()` method creates an undefined reason object, which is used when the LCG framework is disabled.
 
 ### How to use literals?

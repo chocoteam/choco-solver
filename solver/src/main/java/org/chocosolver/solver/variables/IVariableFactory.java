@@ -300,7 +300,7 @@ public interface IVariableFactory extends ISelf<Model> {
             return boolVar(name);
         } else {
             IntVar v = new BitsetIntVarImpl(name, values, ref());
-            if (ref().getSettings().isLCG()) {
+            if (ref().getSolver().isLCG()) {
                 v = new IntVarEagerLit(v);
             }
             return v;
