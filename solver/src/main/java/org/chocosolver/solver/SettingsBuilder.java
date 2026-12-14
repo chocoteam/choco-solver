@@ -67,8 +67,16 @@ public class SettingsBuilder {
     public static final String ENUMERATED_DOMAIN_SIZE_THRESHOLD = "enumeratedDomainSizeThreshold";
     @Option(name = "--enumeratedDomainSizeThreshold",
             aliases = {"--model.enumeratedDomainSizeThreshold", "-edst"},
-            usage = "maximum domain size threshold to force integer variable to be enumerated (default is 65536).")
+            usage = "without LCG, domain size from which an integer variable created without specifying its domain type " +
+                    "is bounded instead of enumerated (default is 65536).")
     private int enumeratedDomainSizeThreshold = 1 << 16;
+
+    public static final String ENUMERATED_DOMAIN_SIZE_THRESHOLD_WITH_LCG = "enumeratedDomainSizeThresholdWithLcg";
+    @Option(name = "--enumeratedDomainSizeThresholdWithLcg",
+            aliases = {"--model.enumeratedDomainSizeThresholdWithLcg", "-edstlcg"},
+            usage = "with LCG, domain size from which an integer variable created without specifying its domain type " +
+                    "is bounded instead of enumerated (default is 1000).")
+    private int enumeratedDomainSizeThresholdWithLcg = 1000;
 
     public static final String MIN_CARD_FOR_SUM_DECOMPOSITION = "minCardForSumDecomposition";
     @Option(name = "--minCardForSumDecomposition",
@@ -383,6 +391,9 @@ public class SettingsBuilder {
                 case ENUMERATED_DOMAIN_SIZE_THRESHOLD:
                     this.setEnumeratedDomainSizeThreshold(Integer.parseInt(value));
                     break;
+                case ENUMERATED_DOMAIN_SIZE_THRESHOLD_WITH_LCG:
+                    this.setEnumeratedDomainSizeThresholdWithLcg(Integer.parseInt(value));
+                    break;
                 case MIN_CARD_FOR_SUM_DECOMPOSITION:
                     this.setMinCardinalityForSumDecomposition(Integer.parseInt(value));
                     break;
@@ -601,21 +612,57 @@ public class SettingsBuilder {
     }
 
     /**
-     * @return maximum domain size threshold to force integer variable to be enumerated
+     * @return without LCG, the domain size from which an integer variable created with
+     * {@code intVar(name, lb, ub)} is bounded instead of enumerated
+     * @see #getEnumeratedDomainSizeThresholdWithLcg()
      */
     public int getEnumeratedDomainSizeThreshold() {
         return enumeratedDomainSizeThreshold;
     }
 
     /**
-     * Define the minimum number of cardinality threshold to a sum/scalar constraint to be decomposed in intermediate
-     * sub-sums.
+     * Define the domain size from which an integer variable created without specifying its domain type
+     * ({@code intVar(name, lb, ub)} and the arrays and matrices built the same way) is bounded instead of enumerated,
+     * when LCG is off: the variable is bounded if {@code ub - lb + 1 >= enumeratedDomainSizeThreshold}.
+     * With LCG, {@link #setEnumeratedDomainSizeThresholdWithLcg(int)} applies instead.
      *
-     * @param enumeratedDomainSizeThreshold cardinality threshold
+     * @param enumeratedDomainSizeThreshold domain size threshold (default is 65536)
      * @return the current instance
      */
     public SettingsBuilder setEnumeratedDomainSizeThreshold(int enumeratedDomainSizeThreshold) {
         this.enumeratedDomainSizeThreshold = enumeratedDomainSizeThreshold;
+        return this;
+    }
+
+    /**
+     * @return with LCG, the domain size from which an integer variable created with
+     * {@code intVar(name, lb, ub)} is bounded instead of enumerated
+     * @see #getEnumeratedDomainSizeThreshold()
+     */
+    public int getEnumeratedDomainSizeThresholdWithLcg() {
+        return enumeratedDomainSizeThresholdWithLcg;
+    }
+
+    /**
+     * Define the domain size from which an integer variable created without specifying its domain type
+     * ({@code intVar(name, lb, ub)} and the arrays and matrices built the same way) is bounded instead of enumerated,
+     * when LCG is on: the variable is bounded if {@code ub - lb + 1 >= enumeratedDomainSizeThresholdWithLcg}.
+     * <p>
+     * With LCG, an enumerated variable creates about two SAT literals per value as soon as it is created,
+     * whereas a bounded variable creates its (bound) literals lazily. Large enumerated domains therefore
+     * slow down the model construction and the initial propagation.
+     * On the other hand, a bounded variable has no equality literal: value removals inside the domain are ignored,
+     * and propagators that need them channel an enumerated copy. Setting this threshold to
+     * {@link #getEnumeratedDomainSizeThreshold()} restores the behavior of version 6.0.4 and earlier.
+     * </p>
+     * Variables whose domain type is chosen explicitly ({@code intVar(name, lb, ub, bounded)},
+     * {@code intVar(name, values)}) are not affected.
+     *
+     * @param enumeratedDomainSizeThresholdWithLcg domain size threshold (default is 1000)
+     * @return the current instance
+     */
+    public SettingsBuilder setEnumeratedDomainSizeThresholdWithLcg(int enumeratedDomainSizeThresholdWithLcg) {
+        this.enumeratedDomainSizeThresholdWithLcg = enumeratedDomainSizeThresholdWithLcg;
         return this;
     }
 

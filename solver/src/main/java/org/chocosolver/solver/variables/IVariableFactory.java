@@ -269,7 +269,10 @@ public interface IVariableFactory extends ISelf<Model> {
 
     /**
      * Create an integer variable of initial domain [<i>lb</i>, <i>ub</i>]
-     * Uses an enumerated domain if <i>ub</i>-<i>lb</i> is small, and a bounded domain otherwise
+     * Uses an enumerated domain if <i>ub</i>-<i>lb</i> is small, and a bounded domain otherwise:
+     * the domain is bounded if <i>ub</i>-<i>lb</i>+1 is greater than or equal to
+     * {@link org.chocosolver.solver.Settings#getEnumeratedDomainSizeThreshold()}, or, with LCG, to
+     * {@link org.chocosolver.solver.Settings#getEnumeratedDomainSizeThresholdWithLcg()}.
      *
      * @param name name of the variable
      * @param lb   initial domain lower bound
@@ -279,7 +282,11 @@ public interface IVariableFactory extends ISelf<Model> {
      * (any value removals in the middle of the domain will be ignored).
      */
     default IntVar intVar(String name, int lb, int ub) {
-        boolean bounded = ub - lb + 1 >= ref().getSettings().getEnumeratedDomainSizeThreshold();
+        int threshold = ref().getSolver().isLCG()
+                ? ref().getSettings().getEnumeratedDomainSizeThresholdWithLcg()
+                : ref().getSettings().getEnumeratedDomainSizeThreshold();
+        // long: ub - lb + 1 overflows for very large domains
+        boolean bounded = (long) ub - lb + 1 >= threshold;
         return intVar(name, lb, ub, bounded);
     }
 
