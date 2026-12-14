@@ -25,6 +25,8 @@ NEXT MILESTONE
   Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
   (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
   Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
+- LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
+  no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
 
 ### Deprecated API (to be removed in next release):
 

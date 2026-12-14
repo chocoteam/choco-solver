@@ -22,6 +22,7 @@ import org.testng.annotations.Test;
 
 import java.util.Arrays;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * With LCG, a bounded integer variable has no equality literal. These tests check that the constraints whose
@@ -409,5 +410,113 @@ public class LcgBoundedDomainTest {
             Assert.assertTrue(y.getValue() == 2 || x.getValue() == 42 && y.getValue() == 5);
         }
         Assert.assertEquals(model.getSolver().getSolutionCount(), 101);
+    }
+
+    // ************************************************************************************
+    // TABLE SUBSTITUTION WITH A BOUNDED RESULT
+    // ************************************************************************************
+
+    /**
+     * Enumerates the assignments of <i>x</i> and <i>y</i> (<i>y</i> may be null), with table substitution on,
+     * checks that <i>z</i> is the expected value and counts the solutions.
+     */
+    private static long countWithTables(boolean lcg, Function<Model, IntVar[]> builder, ToIntFunction<int[]> expected) {
+        Model model = new Model(lcg ? "lcg" : "no lcg",
+                SettingsBuilder.init().setLCG(lcg).setEnableTableSubstitution(true));
+        IntVar[] xyz = builder.apply(model);
+        IntVar[] decision = xyz[1] == null ? new IntVar[]{xyz[0], xyz[2]} : xyz;
+        model.getSolver().setSearch(Search.inputOrderLBSearch(decision));
+        while (model.getSolver().solve()) {
+            int[] v = {xyz[0].getValue(), xyz[1] == null ? 0 : xyz[1].getValue()};
+            Assert.assertEquals(xyz[2].getValue(), expected.applyAsInt(v));
+        }
+        return model.getSolver().getSolutionCount();
+    }
+
+    /**
+     * @return the number of assignments of x and y (dy may be null) such that f(x, y) is defined and in [dz[0], dz[1]]
+     */
+    private static long bruteForce(int[] dx, int[] dy, int[] dz, ToIntFunction<int[]> f, boolean yNotZero) {
+        long count = 0;
+        int ylb = dy == null ? 0 : dy[0];
+        int yub = dy == null ? 0 : dy[1];
+        for (int x = dx[0]; x <= dx[1]; x++) {
+            for (int y = ylb; y <= yub; y++) {
+                if (yNotZero && y == 0) {
+                    continue;
+                }
+                int z = f.applyAsInt(new int[]{x, y});
+                if (dz[0] <= z && z <= dz[1]) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000)
+    public void testSquareExpression() {
+        // x * x is a power constraint, whose result has 1765 values: bounded with LCG
+        for (boolean lcg : new boolean[]{false, true}) {
+            int[] dx = {0, 42};
+            IntVar[] z = new IntVar[1];
+            long n = countWithTables(lcg, m -> {
+                IntVar x = m.intVar("x", dx[0], dx[1]);
+                z[0] = x.mul(x).intVar();
+                return new IntVar[]{x, null, z[0]};
+            }, v -> v[0] * v[0]);
+            Assert.assertEquals(n, 43, "lcg=" + lcg);
+            Assert.assertEquals(z[0].hasEnumeratedDomain(), !lcg);
+        }
+    }
+
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000)
+    public void testPowExponent3() {
+        // with LCG, the table was the one of the square, whatever the exponent
+        int[] dx = {-5, 12};
+        int[] dz = {-100, 2000};
+        long expected = bruteForce(dx, null, dz, v -> v[0] * v[0] * v[0], false);
+        for (boolean lcg : new boolean[]{false, true}) {
+            long n = countWithTables(lcg, m -> {
+                IntVar x = m.intVar("x", dx[0], dx[1]);
+                IntVar z = m.intVar("z", dz[0], dz[1], true);
+                m.pow(x, 3, z).post();
+                return new IntVar[]{x, null, z};
+            }, v -> v[0] * v[0] * v[0]);
+            Assert.assertEquals(n, expected, "lcg=" + lcg);
+        }
+    }
+
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000)
+    public void testTablesWithBoundedResult() {
+        int[] dx = {-6, 9};
+        int[] dy = {-4, 5};
+        int[] dz = {-12, 30};
+        ToIntFunction<int[]> times = v -> v[0] * v[1];
+        ToIntFunction<int[]> modXYZ = v -> v[0] % v[1];
+        ToIntFunction<int[]> modXcZ = v -> v[0] % 4;
+        long eTimes = bruteForce(dx, dy, dz, times, false);
+        long eModXYZ = bruteForce(dx, dy, dz, modXYZ, true);
+        long eModXcZ = bruteForce(dx, null, dz, modXcZ, false);
+        for (boolean lcg : new boolean[]{false, true}) {
+            Assert.assertEquals(countWithTables(lcg, m -> {
+                IntVar[] xyz = {m.intVar("x", dx[0], dx[1]), m.intVar("y", dy[0], dy[1]),
+                        m.intVar("z", dz[0], dz[1], true)};
+                m.times(xyz[0], xyz[1], xyz[2]).post();
+                return xyz;
+            }, times), eTimes, "times, lcg=" + lcg);
+            Assert.assertEquals(countWithTables(lcg, m -> {
+                IntVar[] xyz = {m.intVar("x", dx[0], dx[1]), m.intVar("y", dy[0], dy[1]),
+                        m.intVar("z", dz[0], dz[1], true)};
+                m.mod(xyz[0], xyz[1], xyz[2]).post();
+                return xyz;
+            }, modXYZ), eModXYZ, "mod(X, Y, Z), lcg=" + lcg);
+            Assert.assertEquals(countWithTables(lcg, m -> {
+                IntVar x = m.intVar("x", dx[0], dx[1]);
+                IntVar z = m.intVar("z", dz[0], dz[1], true);
+                m.mod(x, 4, z).post();
+                return new IntVar[]{x, null, z};
+            }, modXcZ), eModXcZ, "mod(X, 4, Z), lcg=" + lcg);
+        }
     }
 }

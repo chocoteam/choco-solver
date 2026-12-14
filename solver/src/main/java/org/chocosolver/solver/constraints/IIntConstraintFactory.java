@@ -72,6 +72,7 @@ import org.chocosolver.util.iterators.DisposableRangeIterator;
 import org.chocosolver.util.objects.graphs.MultivaluedDecisionDiagram;
 import org.chocosolver.util.objects.setDataStructures.iterable.IntIterableRangeSet;
 import org.chocosolver.util.tools.ArrayUtils;
+import org.chocosolver.util.tools.MathUtils;
 import org.chocosolver.util.tools.VariableUtils;
 
 import java.util.ArrayList;
@@ -768,7 +769,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         }
         if (ref().getSolver().isLCG()) {
             if (TuplesFactory.canBeTupledWithResult(result, base)) {
-                return table(new IntVar[]{result, base}, TuplesFactory.square(result, base));
+                return table(new IntVar[]{result, base}, TuplesFactory.generateTuplesWithResult(result,
+                        values -> MathUtils.pow(values[0], exponent), base));
             } else {
                 throw new SolverException("Power constraint is not supported in LCG mode");
             }

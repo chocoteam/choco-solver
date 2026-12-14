@@ -641,7 +641,9 @@ public class TuplesFactory {
         if (!settings.enableTableSubstitution()) {
             return false;
         }
-        if (!RESULT.hasEnumeratedDomain()) {
+        // with LCG, the table replaces a bounded variable by an enumerated copy restricted to the values of the tuples
+        // (see ISatFactory#addTable): the result may have a bounded domain
+        if (!RESULT.hasEnumeratedDomain() && !settings.isLCG()) {
             return false;
         }
         long doms = 1;
