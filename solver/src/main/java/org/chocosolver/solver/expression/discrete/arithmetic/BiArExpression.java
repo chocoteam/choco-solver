@@ -104,14 +104,10 @@ public class BiArExpression implements ArExpression {
                     model.pow(v1, v2, me).post();
                     break;
                 case MIN:
-                    bounds = VariableUtils.boundsForMinimum(v1, v2);
-                    me = model.intVar(model.generateName("min_exp_"), bounds[0], bounds[1]);
-                    model.min(me, v1, v2).post();
+                    me = model.min(model.generateName("min_exp_"), new IntVar[]{v1, v2});
                     break;
                 case MAX:
-                    bounds = VariableUtils.boundsForMaximum(v1, v2);
-                    me = model.intVar(model.generateName("max_exp_"), bounds[0], bounds[1]);
-                    model.max(me, v1, v2).post();
+                    me = model.max(model.generateName("max_exp_"), new IntVar[]{v1, v2});
                     break;
                 default:
                     throw new UnsupportedOperationException("Binary arithmetic expressions does not support " + op.name());
