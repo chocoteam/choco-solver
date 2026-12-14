@@ -114,6 +114,8 @@ For instance, let us consider “if `x<0` then `y>42`”:
 
 
 Such constraint states that *if* `x` takes a value strictly less than `0` *then* `y` should take a value stritctly greater than `42`. Conversely, *if* `x` takes a value greater or equal to `0` *then* `y` is not restricted.
+`ifThen(b, c)` only half-reifies `c` (as `c.impliedBy(b)` does): no boolean variable is created for `c` and, when `b = 0`,
+nothing is imposed (the opposite of `c` is never propagated). If `c` is already reified by `r`, `b ≤ r` is posted instead.
 
 
 {{% alert title="Info" color="primary" %}}

@@ -11,6 +11,9 @@ NEXT MILESTONE
 - LCG: explanations are no longer computed where they are useless: during the initial propagation, and during the look-ahead of `IntDomainBest` (each value is tried, then the deductions are undone).
   Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
   LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
+- `ifThen(BoolVar, Constraint)` (and so `ifThen(Constraint, Constraint)` and `ifThenElse`) half-reifies the constraint with `Constraint.impliedBy` instead of fully reifying it:
+  no boolean variable is created and the opposite of the constraint is no longer propagated (same filtering, fewer variables and propagators).
+  A constraint already reified is still linked to its boolean, and `ifThen` no longer fails when such a constraint is given with an instantiated `ifVar`
 
 ### Deprecated API (to be removed in next release):
 

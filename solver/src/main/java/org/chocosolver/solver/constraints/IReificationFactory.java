@@ -85,11 +85,17 @@ public interface IReificationFactory extends ISelf<Model> {
      * Ensures:<br/>
      * <p/>- <i>ifVar</i> = 1 =>  <i>thenCstr</i> is satisfied, <br/>
      * <p/>- <i>thenCstr</i> is not satisfied => <i>ifVar</i> = 0 <br/>
+     * <p/>- <i>ifVar</i> = 0 => nothing is imposed: <i>thenCstr</i> may be satisfied or not <br/>
      * <p/>
      * Example : <br/>
      * - <code>ifThen(b1, arithm(v1, "=", 2));</code>:
      * b1 is equal to 1 => v1 = 2, so v1 != 2 => b1 is equal to 0
      * But if b1 is equal to 0, nothing happens
+     * <p>
+     * <i>thenCstr</i> is half-reified with {@link Constraint#impliedBy(BoolVar)}: no boolean variable is created
+     * and the opposite of <i>thenCstr</i> is never propagated.
+     * If <i>thenCstr</i> is already reified, its reifying boolean <i>r</i> is reused and <i>ifVar</i> &le; <i>r</i>
+     * is posted instead.
      * <p>
      * BEWARE : it is automatically posted (it cannot be reified)
      * <p/>
@@ -98,6 +104,13 @@ public interface IReificationFactory extends ISelf<Model> {
      * @param thenCstr the constraint to be satisfied when <i>ifVar</i> = 1
      */
     default void ifThen(BoolVar ifVar, Constraint thenCstr) {
+        if (thenCstr.isReified()) {
+            // thenCstr is already reified: reuse its boolean, ifVar <= reif(thenCstr).
+            // If thenCstr is implied by another boolean, reify() throws an explicit exception
+            // instead of silently ignoring the implication.
+            ref().arithm(ifVar, "<=", thenCstr.reify()).post();
+            return;
+        }
         // PRESOLVE
         if (ifVar.contains(1)) {
             if (ifVar.isInstantiated()) {
@@ -107,8 +120,13 @@ public interface IReificationFactory extends ISelf<Model> {
                 ref().arithm(ifVar, "=", 0).post();
             }
             // END OF PRESOLVE
-            else {
-                ref().arithm(ifVar, "<=", thenCstr.reify()).post();
+            else if (thenCstr.getPropagators().length == 0) {
+                // no propagator (e.g., decomposed with LCG): thenCstr holds anyway and cannot be implied,
+                // reify() throws an explicit exception
+                thenCstr.reify();
+            } else {
+                // half-reification: no extra variable, the opposite of thenCstr is never filtered
+                thenCstr.impliedBy(ifVar);
             }
         } else {
             thenCstr.ignore();
