@@ -20,6 +20,11 @@ NEXT MILESTONE
   (for `table` and `element`, restricted to the values of the tuples);
   `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals;
   an affine view `a.x + b` with `a > 1` over a bounded variable no longer claims an enumerated domain (#1286)
+- LCG: `intVar(name, lb, ub)` (and the arrays and matrices built the same way) creates a bounded domain from 1,000 values, instead of 65,536:
+  an enumerated domain creates about two SAT literals per value as soon as it is created, a bounded one creates its literals lazily.
+  Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
+  (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
+  Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
 
 ### Deprecated API (to be removed in next release):
 

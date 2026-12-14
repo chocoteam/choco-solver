@@ -142,7 +142,8 @@ variable with a bounded domain.
 **Why.** On `IntervalIntVarImpl`, `removeValue(v, ...)` changes the domain only if `v` is a
 bound. Otherwise, the method returns `false` **without any error**.
 - `model.intVar(name, lb, ub, true)` creates a **bounded** domain; `false` creates an enumerated one.
-- `model.intVar(name, lb, ub)` picks a bounded domain if `ub - lb + 1 >= settings.getEnumeratedDomainSizeThreshold()`.
+- `model.intVar(name, lb, ub)` picks a bounded domain if `ub - lb + 1 >= settings.getEnumeratedDomainSizeThreshold()`
+  (65,536), or, with LCG, `settings.getEnumeratedDomainSizeThresholdWithLcg()` (1,000): with LCG, test bounded domains.
 - `model.intVar(name, int[])` creates an enumerated domain, possibly with holes.
 
 **How**, depending on the case:
