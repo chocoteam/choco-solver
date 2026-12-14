@@ -34,6 +34,21 @@ NEXT MILESTONE
   the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
   with a constant factor, `times` returns an affine view
 
+- Add `OnPostDecompositionConstraint`: a constraint replaced by an equivalent decomposition (clauses, other constraints)
+  when it is posted permanently before the resolution starts, and filtered by its propagators otherwise (reified,
+  posted temporarily or during the resolution). Unlike constraints decomposed when created, it is reifiable and has no effect
+  until it is posted. Adds `Constraint.isDecomposed()`
+- With LCG, `max` and `min` (`IntVar` and `BoolVar` variants) over Boolean arguments and target (Boolean variables, negations,
+  constants 0/1, integer variables of domain {0, 1}) are `OnPostDecompositionConstraint`s turned into clauses
+  (`target = or(vars)`, `target = and(vars)`) when posted. The `BoolVar` variants with more than two arguments were formerly
+  turned into clauses when created; they are now reifiable and have no effect until they are posted
+- `max(IntVar, IntVar[])` and `min(IntVar, IntVar[])` ignore the variables that cannot be the maximum (resp. minimum),
+  e.g., a variable whose upper bound is at most the lower bound of another one (`MinMaxPresolve`).
+  `max(String, IntVar[])` and `min(String, IntVar...)` do the same and give the result variable exact bounds;
+  when a single variable remains, it is returned instead of a new variable.
+  `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
+  and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:

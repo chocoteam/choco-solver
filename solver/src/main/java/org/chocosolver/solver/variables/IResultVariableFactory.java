@@ -11,6 +11,7 @@ import org.chocosolver.solver.Model;
 import gnu.trove.set.hash.TIntHashSet;
 import org.chocosolver.solver.constraints.binary.element.ElementFactory;
 import org.chocosolver.solver.constraints.extension.TuplesFactory;
+import org.chocosolver.solver.constraints.presolve.MinMaxPresolve;
 import org.chocosolver.solver.exception.SolverException;
 import org.chocosolver.util.tools.MathUtils;
 import org.chocosolver.util.tools.VariableUtils;
@@ -325,36 +326,46 @@ public interface IResultVariableFactory extends ISelf<Model> {
 	}
 
 	/**
-	 * Creates a variable equal to min(vars)
+	 * Creates a variable equal to min(vars).
+	 * The variables of <i>vars</i> that cannot be the minimum are ignored
+	 * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}): when a single one remains,
+	 * it is returned and <i>name</i> is not used.
 	 *
 	 * @param name name of the result variable
 	 * @param vars a set of integer variables
 	 * @return a variable equal to min(vars)
 	 */
 	default IntVar min(String name, IntVar... vars) {
-		int lb = Arrays.stream(vars).mapToInt(IntVar::getLB).min().getAsInt();
-		int ub = Arrays.stream(vars).mapToInt(IntVar::getUB).max().getAsInt();
-		IntVar result = ref().intVar(name, lb, ub);
-		if (!result.isInstantiated()) {
-			ref().min(result, vars).post();
+		IntVar[] kept = MinMaxPresolve.undominated(vars, false);
+		if (kept.length == 1) {
+			return kept[0];
 		}
+		int lb = Arrays.stream(kept).mapToInt(IntVar::getLB).min().getAsInt();
+		int ub = Arrays.stream(kept).mapToInt(IntVar::getUB).min().getAsInt();
+		IntVar result = ref().intVar(name, lb, ub);
+		ref().min(result, kept).post();
 		return result;
 	}
 
 	/**
-	 * Creates a variable equal to max(vars)
+	 * Creates a variable equal to max(vars).
+	 * The variables of <i>vars</i> that cannot be the maximum are ignored
+	 * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}): when a single one remains,
+	 * it is returned and <i>name</i> is not used.
 	 *
 	 * @param name name of the result variable
 	 * @param vars a set of integer variables
 	 * @return a variable equal to max(vars)
 	 */
 	default IntVar max(String name, IntVar[] vars) {
-		int lb = Arrays.stream(vars).mapToInt(IntVar::getLB).min().getAsInt();
-		int ub = Arrays.stream(vars).mapToInt(IntVar::getUB).max().getAsInt();
-		IntVar result = ref().intVar(name, lb, ub);
-		if (!result.isInstantiated()) {
-			ref().max(result, vars).post();
+		IntVar[] kept = MinMaxPresolve.undominated(vars, true);
+		if (kept.length == 1) {
+			return kept[0];
 		}
+		int lb = Arrays.stream(kept).mapToInt(IntVar::getLB).max().getAsInt();
+		int ub = Arrays.stream(kept).mapToInt(IntVar::getUB).max().getAsInt();
+		IntVar result = ref().intVar(name, lb, ub);
+		ref().max(result, kept).post();
 		return result;
 	}
 
