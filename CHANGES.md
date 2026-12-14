@@ -8,7 +8,7 @@ NEXT MILESTONE
 ---------------------
 
 ### Major features:
-- LCG: explanations are no longer computed during the initial propagation, where they are useless.
+- LCG: explanations are no longer computed where they are useless: during the initial propagation, and during the look-ahead of `IntDomainBest` (each value is tried, then the deductions are undone).
   Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
   LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
 
@@ -18,6 +18,8 @@ NEXT MILESTONE
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
 #### Contributors to this release:
+- Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Jean-Guillaume Fages <jg.fages@cosling.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.4...v6.0.5

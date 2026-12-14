@@ -1145,10 +1145,12 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * <p>
      * <b>Use with care</b>: a deduction made while LCG is paused has no explanation.
      * The conflict analysis treats it as a root-level fact, so it must actually hold at root level.
-     * Pausing LCG below the root node (i.e., during search, after a decision has been made) leads to
-     * unsound learnt clauses, hence wrong results (missed solutions, wrong optimality proofs).
-     * This method is public for advanced uses only, such as filtering the root node
-     * without explanations; no check is made.
+     * Keeping, below the root node, deductions made while LCG is paused leads to unsound learnt
+     * clauses, hence wrong results (missed solutions, wrong optimality proofs).
+     * Below the root node, LCG can only be paused for a look-ahead whose deductions are all undone
+     * before search goes on, i.e. between {@link #pushTrail()} and {@link #cancelTrail()}
+     * (see {@link org.chocosolver.solver.search.strategy.selectors.values.IntDomainBest}).
+     * This method is public for advanced uses only; no check is made.
      * </p>
      * <p>
      * A propagator must not rely on this state in its constructor: allocate LCG data structures
