@@ -198,7 +198,10 @@ or pass the task to a constraint that includes its non-passive propagators (`cum
 Enumerated variables are wrapped in `IntVarEagerLit`, which supports them.
 
 **How.** Either write reasons with bound literals only, or, in the factory, channel an enumerated copy when
-`isLCG() && !x.hasEnumeratedDomain()` (see `boolsIntChanneling`; the copy follows rule 1.2, option 2).
+`isLCG() && !x.hasEnumeratedDomain()` (see `boolsIntChanneling`, or `LcgDomains.enumeratedCopies` as in `table`,
+`element`, `inverseChanneling`; the copy follows rule 1.2, option 2).
+Note that, with LCG, an affine view `a.x + b` (`a > 1`) over a bounded `x` reports a bounded domain:
+its literals are those of `x`.
 Cover the case with a test run with `SettingsBuilder.init().setLCG(true)` on a bounded domain.
 
 The same limit applies to **search decisions**: `=` and `!=` decisions on a bounded variable cannot be turned

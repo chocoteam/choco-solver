@@ -665,6 +665,8 @@ public interface ISatFactory extends ISelf<Model> {
     default boolean addTable(IntVar[] vars, Tuples tuples) {
         assert vars.length >= 2;
         assert (ref().getSolver().isLCG() || ref().getSettings().enableSAT());
+        // clauses use equality literals, which bounded variables do not provide with LCG
+        vars = LcgDomains.enumeratedCopies(ref(), vars, tuples);
         MiniSat sat = sat();
         sat.beforeAddingClauses();
         if (!tuples.isFeasible()) {
