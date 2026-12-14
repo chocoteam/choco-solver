@@ -25,6 +25,8 @@ NEXT MILESTONE
   Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
   (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
   Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
+- LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
+  no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
