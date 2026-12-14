@@ -14,6 +14,12 @@ NEXT MILESTONE
 - `ifThen(BoolVar, Constraint)` (and so `ifThen(Constraint, Constraint)` and `ifThenElse`) half-reifies the constraint with `Constraint.impliedBy` instead of fully reifying it:
   no boolean variable is created and the opposite of the constraint is no longer propagated (same filtering, fewer variables and propagators).
   A constraint already reified is still linked to its boolean, and `ifThen` no longer fails when such a constraint is given with an instantiated `ifVar`
+- LCG: constraints whose clauses or explanations use equality literals accept bounded integer variables, which provide none
+  (`UnsupportedOperationException: IntVarLazyLit does not support this type of literal`): `table` and `element` (turned into clauses),
+  `element` over variables, `inverseChanneling` and `intValuePrecedeChain` channel an enumerated copy of the bounded variables
+  (for `table` and `element`, restricted to the values of the tuples);
+  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals;
+  an affine view `a.x + b` with `a > 1` over a bounded variable no longer claims an enumerated domain (#1286)
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)

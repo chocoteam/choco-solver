@@ -529,7 +529,9 @@ public final class IntAffineView<I extends IntVar> extends IntView<I> {
 
     @Override
     public boolean hasEnumeratedDomain() {
-        return var.hasEnumeratedDomain() || a > 1;
+        // With LCG, the literals of this view are those of var: a bounded var provides no equality literal,
+        // and callers test this method before asking for one.
+        return var.hasEnumeratedDomain() || (a > 1 && !getModel().getSettings().isLCG());
     }
 
 
