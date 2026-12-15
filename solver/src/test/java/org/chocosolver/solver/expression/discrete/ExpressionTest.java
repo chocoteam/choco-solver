@@ -894,8 +894,61 @@ public class ExpressionTest {
         ReExpression e = ands[0].or(java.util.Arrays.copyOfRange(ands, 1, 7));
         Assert.assertNull(org.chocosolver.solver.expression.discrete.logical.CNF.toConstraint(e, 64));
         Assert.assertNotNull(org.chocosolver.solver.expression.discrete.logical.CNF.toConstraint(e, 128));
+        // its clauses have 7 literals
+        Assert.assertNull(org.chocosolver.solver.expression.discrete.logical.CNF.toConstraint(e, 128, 6));
         e.embody().post();
         Assert.assertEquals(model.getSolver().streamSolutions().count(), (1L << 14) - (long) Math.pow(3, 7));
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testCnfBooleanEquivalence() {
+        // TankAllocation2: b = (x1 = 1 or ... or x80 = 80) needs 81 clauses, linear in the number of literals
+        Model model = new Model();
+        IntVar[] x = model.intVarArray("x", 80, 0, 80);
+        BoolVar b = model.boolVar("b");
+        ReExpression[] eqs = IntStream.range(0, 80).mapToObj(i -> x[i].eq(i + 1)).toArray(ReExpression[]::new);
+        long before = nbRealVars(model);
+        Constraint c = b.eq(eqs[0].or(java.util.Arrays.copyOfRange(eqs, 1, 80))).embody();
+        Assert.assertEquals(c.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        // the long clause is a sum, which may be split into blocks with intermediary variables
+        before = nbRealVars(model);
+        // the difference of two relational expressions is their exclusive or
+        // (81^3 combinations: too large for a table, so its ternary clauses are kept)
+        Constraint d = x[0].le(3).ne(x[1].ge(5).and(x[2].eq(0))).embody();
+        Assert.assertEquals(d.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        Assert.assertEquals(nbRealVars(model), before);
+    }
+
+    @Test(groups = "1s", timeOut = 60000)
+    public void testCnfBooleanEquivalenceSolutions() {
+        Model model = new Model();
+        IntVar[] v = model.intVarArray("v", 4, 0, 3);
+        BoolVar b = model.boolVar("b");
+        // small enough to be tables, with clauses of more than 2 literals: tables
+        // b = (v0 = 1 or v1 = 2 or v2 = 3) ; (v0 <= 1) != (v1 >= 2 and v3 = 0)
+        Constraint c1 = b.eq(v[0].eq(1).or(v[1].eq(2), v[2].eq(3))).embody();
+        Constraint c2 = v[0].le(1).ne(v[1].ge(2).and(v[3].eq(0))).embody();
+        Assert.assertEquals(c1.getName(), org.chocosolver.solver.constraints.ConstraintsName.TABLE);
+        Assert.assertEquals(c2.getName(), org.chocosolver.solver.constraints.ConstraintsName.TABLE);
+        // MetabolicNetwork: b = (v3 >= 2) and (v1 = 0) != (v2 <= 2) are binary clauses
+        long before = nbRealVars(model);
+        Constraint c3 = b.eq(v[3].ge(2)).embody();
+        Constraint c4 = v[1].eq(0).ne(v[2].le(2)).embody();
+        Assert.assertEquals(c3.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        Assert.assertEquals(c4.getName(), org.chocosolver.solver.constraints.ConstraintsName.CNF);
+        Assert.assertEquals(nbRealVars(model), before);
+        c1.post();
+        c2.post();
+        c3.post();
+        c4.post();
+        long expected = 0;
+        for (int vb = 0; vb <= 1; vb++) {
+            final int fb = vb;
+            expected += bruteForce(v, t -> (fb == 1) == (t[0] == 1 || t[1] == 2 || t[2] == 3)
+                    && ((t[0] <= 1) != (t[1] >= 2 && t[3] == 0))
+                    && (fb == 1) == (t[3] >= 2) && ((t[1] == 0) != (t[2] <= 2)));
+        }
+        Assert.assertEquals(model.getSolver().streamSolutions().count(), expected);
     }
 
     @Test(groups = "1s", timeOut = 60000)

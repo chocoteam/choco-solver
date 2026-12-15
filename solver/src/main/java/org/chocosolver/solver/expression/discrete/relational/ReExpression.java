@@ -302,12 +302,19 @@ public interface ReExpression extends ArExpression {
     }
 
     /**
-     * Embodies the relational expression as a constraint.
-     * This method is a shortcut for {@link #decompose()} or {@link #extension(String, boolean)}.
-     * It decides whether to decompose the expression into a set of constraints
-     * or to represent it as an extension constraint based on the size of the domain and the number of variables involved.
-     * If the cardinality of the domain is small enough and the number of variables is limited, it uses an extension constraint.
-     * Otherwise, it decomposes the expression into a set of constraints.
+     * Embodies the relational expression as a constraint, in this order of preference:
+     * <ol>
+     *     <li>a logical expression over literals is turned into clauses, if there are not too many
+     *     (at most 64, or at most linear in the number of literals); the equality (resp. difference)
+     *     of two relational expressions is considered as their equivalence (resp. exclusive or),
+     *     turned into clauses if they are binary or if the expression is too large for a table;</li>
+     *     <li>a comparison of two linear expressions is posted as a single scalar constraint;</li>
+     *     <li>if the cardinality of the domain is small enough and the number of variables is limited,
+     *     an extension constraint (table) is used;</li>
+     *     <li>otherwise, a single propagator filters the expression without intermediary variable
+     *     (except with Lazy Clause Generation, or for an unsupported operator such as POW,
+     *     where the expression is decomposed, see {@link #decompose()}).</li>
+     * </ol>
      * <p>
      *
      * @return a Constraint that captures the relational expression.
@@ -316,12 +323,22 @@ public interface ReExpression extends ArExpression {
         HashSet<IntVar> avars = new LinkedHashSet<>();
         extractVar(avars);
         IntVar[] uvars = avars.stream().sorted().toArray(IntVar[]::new);
-        if (this instanceof LoExpression) {
-            // a logical expression over literals is turned into clauses, if there are not too many
-            Constraint cnf = CNF.toConstraint(this, CNF.MAX_CLAUSES);
+        ReExpression logical = this instanceof LoExpression ? this
+                : this instanceof BiReExpression ? ((BiReExpression) this).asLogical() : null;
+        if (logical != null) {
+            // a logical expression over literals is turned into clauses, if there are not too many:
+            // at most linear in the number of literals (e.g., b <-> (l1 or ... or ln) needs n + 1 clauses).
+            // An equivalence small enough to be a table is a table, unless its clauses are binary:
+            // a longer clause is a sum, slower than a table (e.g., b <-> (x = 1 and y = 2))
+            boolean fitsTable = logical != this && uvars.length <= 4
+                    && VariableUtils.domainCardinality(uvars) <= Math.pow(2, 19);
+            Constraint cnf = CNF.toConstraint(logical, Math.max(CNF.MAX_CLAUSES, nbLiterals(logical) + 1),
+                    fitsTable ? 2 : Integer.MAX_VALUE);
             if (cnf != null) {
                 return cnf;
             }
+        }
+        if (this instanceof LoExpression) {
             LoExpression exp = (LoExpression) this;
             if (exp.getOperator() == LoExpression.Operator.OR
                     && this.maxDepth() == 3) {
@@ -358,9 +375,31 @@ public interface ReExpression extends ArExpression {
         double nbTuples = (feasible ? s : 1 - s) * card;
         if (card <= Math.pow(2, 19) && uvars.length <= 4 && nbTuples <= Math.pow(2, 16)) {
             return extension("", feasible);
-        } else {
-            return decompose();
         }
+        if (!getModel().getSolver().isLCG()) {
+            // a single propagator, without intermediary variable (it does not explain its filtering)
+            PropExpression.Tree tree = PropExpression.compile(this);
+            if (tree != null) {
+                return new ExpressionConstraint(tree, 1);
+            }
+        }
+        return decompose();
+    }
+
+    /**
+     * @param e a relational expression
+     * @return the number of leaves of the logical part of <i>e</i>, that is, of the sub-expressions
+     * that are not logical expressions
+     */
+    private static int nbLiterals(ReExpression e) {
+        if (!(e instanceof LoExpression)) {
+            return 1;
+        }
+        int n = 0;
+        for (ArExpression c : e.getExpressionChild()) {
+            n += c instanceof ReExpression ? nbLiterals((ReExpression) c) : 1;
+        }
+        return n;
     }
 
     /**

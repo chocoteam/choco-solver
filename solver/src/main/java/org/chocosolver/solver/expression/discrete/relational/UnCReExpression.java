@@ -73,6 +73,13 @@ public class UnCReExpression implements ReExpression {
         this.e2 = e2;
     }
 
+    /**
+     * @return the constant this expression is compared to
+     */
+    int getConstant() {
+        return e2;
+    }
+
     @Override
     public Model getModel() {
         return model;

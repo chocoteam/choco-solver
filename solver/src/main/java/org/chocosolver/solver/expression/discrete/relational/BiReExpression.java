@@ -204,6 +204,21 @@ public class BiReExpression implements ReExpression {
         }
     }
 
+    /**
+     * @return the equivalence (for EQ) or the exclusive or (for NE) of the two sides when both are relational
+     * expressions and at least one of them is not a variable, <i>null</i> otherwise
+     */
+    ReExpression asLogical() {
+        if ((op == ReExpression.Operator.EQ || op == ReExpression.Operator.NE)
+                && e1 instanceof ReExpression && e2 instanceof ReExpression
+                && !(e1.isExpressionLeaf() && e2.isExpressionLeaf())) {
+            ReExpression a = (ReExpression) e1;
+            ReExpression b = (ReExpression) e2;
+            return op == ReExpression.Operator.EQ ? a.iff(b) : a.xor(b);
+        }
+        return null;
+    }
+
     @Override
     public boolean isLinear() {
         return LinearForm.ofDifference(e1, e2) != null;

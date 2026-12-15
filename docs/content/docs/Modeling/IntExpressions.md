@@ -92,6 +92,22 @@ The allowed combinations are extracted from the expression by generating all pos
 {{% /alert %}}
 
 
+#### As the most suitable constraint
+
+Calling `embody()` on a relation expression returns a `Constraint` object (that needs to be posted or reified),
+chosen in this order:
+1. a logical expression over literals (Boolean variables, or comparisons of a variable to a constant)
+   is posted as clauses, if there are not too many; the equality (resp. difference) of two relation expressions
+   is considered as their equivalence (resp. exclusive or);
+2. a comparison of two linear expressions is posted as a single `scalar` constraint;
+3. an expression over at most 4 variables with small domains is posted as a table;
+4. otherwise, a single propagator filters the whole expression on the bounds of its variables,
+   without creating any variable.
+   With Lazy Clause Generation, or for an operator it does not support (`pow`), the expression is decomposed instead.
+
+As in the decomposition, a division or a remainder by 0 has no value (neither the expression nor its negation holds)
+and every sub-expression must fit in an `int`.
+
 #### As a Boolean variable
 
 Any relation expression can be turned into a `BoolVar` by calling the `boolVar()` method.
