@@ -88,9 +88,7 @@ public class BiArExpression implements ArExpression {
                     model.arithm(v1, "-", v2, "=", me).post();
                     break;
                 case MUL:
-                    bounds = VariableUtils.boundsForMultiplication(v1, v2);
-                    me = model.intVar(model.generateName("mul_exp_"), bounds[0], bounds[1]);
-                    model.times(v1, v2, me).post();
+                    me = model.times(model.generateName("mul_exp_"), v1, v2);
                     break;
                 case DIV:
                     bounds = VariableUtils.boundsForDivision(v1, v2);

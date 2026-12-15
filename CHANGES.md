@@ -27,6 +27,9 @@ NEXT MILESTONE
   Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
 - LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
   no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
+- Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
+  the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
+  with a constant factor, `times` returns an affine view
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
