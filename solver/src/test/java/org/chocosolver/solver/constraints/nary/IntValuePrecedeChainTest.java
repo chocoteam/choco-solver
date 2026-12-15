@@ -7,7 +7,9 @@
 package org.chocosolver.solver.constraints.nary;
 
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.SettingsBuilder;
 import org.chocosolver.solver.variables.IntVar;
+import org.chocosolver.util.ESat;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -78,6 +80,37 @@ public class IntValuePrecedeChainTest {
                 s2 = model.getSolver().getSolutionCount();
             }
             Assert.assertEquals(s1, s2);
+        }
+    }
+
+    private static long countBounded(boolean bounded, int[] values, int seed) {
+        Model model = new Model(SettingsBuilder.init().setModelChecker(s -> true).build());
+        IntVar[] vars = model.intVarArray("X", 4, 0, 2, bounded);
+        if (values.length == 2) {
+            model.intValuePrecedeChain(vars, values[0], values[1]).post();
+        } else {
+            model.intValuePrecedeChain(vars, values).post();
+        }
+        if (seed >= 0) {
+            model.getSolver().setSearch(randomSearch(vars, seed));
+        }
+        long count = 0;
+        while (model.getSolver().solve()) {
+            Assert.assertEquals(model.getSolver().isSatisfied(), ESat.TRUE, Arrays.toString(vars));
+            count++;
+        }
+        return count;
+    }
+
+    @Test(groups = "1s")
+    public void testBoundedDomains1303() {
+        int[][] vs = {{1, 2}, {0, 2}, {0, 1}, {2, 1}, {1, 0}, {0, 1, 2}, {2, 0, 1}};
+        for (int[] v : vs) {
+            long expected = countBounded(false, v, -1);
+            Assert.assertEquals(countBounded(true, v, -1), expected, Arrays.toString(v));
+            for (int seed = 0; seed < 20; seed++) {
+                Assert.assertEquals(countBounded(true, v, seed), expected, Arrays.toString(v));
+            }
         }
     }
 }

@@ -17,6 +17,8 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- `intValuePrecedeChain`: no longer accepts invalid solutions when a variable has a bounded domain that strictly contains T (#1303)
+
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
 - Jean-Guillaume Fages <jg.fages@cosling.com>

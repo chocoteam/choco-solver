@@ -22,6 +22,9 @@ import org.chocosolver.util.ESat;
  * Global Constraints for Integer and Set Value Precedence
  * Principles and Practice of Constraint Programming (CP'2004) LNCS 3258 Springer-Verlag M. G. Wallace, 362–376 2004"
  * <p>
+ * On bounded domains, the value t is only removed from a variable when it is one of its bounds,
+ * so the filtering is weaker than on enumerated domains, but no invalid solution is accepted.
+ * <p>
  * Created by cprudhom on 03/07/15.
  * Project: choco.
  */
@@ -97,6 +100,10 @@ public class PropIntValuePrecedeChain extends Propagator<IntVar> {
             }
         }
         checkC(i);
+        if (i <= a.get() && !vars[i].hasEnumeratedDomain()) {
+            // on a bounded domain, t may not have been removed yet (it was strictly inside the domain)
+            vars[i].removeValue(t, this, explainTrem(i));
+        }
     }
 
     @Override
@@ -127,7 +134,7 @@ public class PropIntValuePrecedeChain extends Propagator<IntVar> {
         if (_b > g.get()) {
             //  if g < b, then x_α can be bound to s.
             vars[a.get()].instantiateTo(s, this, explainSin(a.get(), g.get()));
-            setPassive();
+            setPassiveIfDone();
         }
         b.set(_b);
     }
@@ -137,9 +144,24 @@ public class PropIntValuePrecedeChain extends Propagator<IntVar> {
             g.set(i);
             if (b.get() > i) {
                 vars[a.get()].instantiateTo(s, this, explainSin(a.get(), g.get()));
-                setPassive();
+                setPassiveIfDone();
             }
         }
+    }
+
+    /**
+     * Set this propagator passive, unless a variable before position <i>a</i> still contains t.
+     * This can only happen with bounded domains, from which t cannot be removed when it is strictly inside the domain.
+     * The propagator then stays active to remove t once it becomes a bound (or to fail when the variable is instantiated to t).
+     */
+    private void setPassiveIfDone() {
+        int _a = a.get();
+        for (int i = 0; i < _a; i++) {
+            if (vars[i].contains(t)) {
+                return;
+            }
+        }
+        setPassive();
     }
 
     /**
