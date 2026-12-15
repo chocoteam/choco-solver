@@ -15,6 +15,7 @@ NEXT MILESTONE
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
 - Expressions: a logical expression over literals is posted as clauses, a comparison of linear expressions as a single `scalar`, and an expression over a single variable becomes a view or a reified membership, instead of intermediary variables or tables
+- Expressions: `embody()` posts an expression that cannot be clauses, a `scalar` or a table as a single propagator (`EXPRESSION`) that filters the whole expression on bounds, instead of decomposing it into intermediary variables (except with LCG); the equality or difference of two relation expressions is posted as clauses when they are binary or when the expression is too large for a table
 
 #### Contributors to this release:
 

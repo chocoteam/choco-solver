@@ -70,12 +70,25 @@ public final class CNF {
      * <i>maxClauses</i> clauses
      */
     public static Constraint toConstraint(ReExpression e, int maxClauses) {
+        return toConstraint(e, maxClauses, Integer.MAX_VALUE);
+    }
+
+    /**
+     * @param e             a relational expression
+     * @param maxClauses    maximum number of clauses
+     * @param maxClauseSize maximum number of literals of a clause
+     * @return a constraint equivalent to <i>e</i> made of clauses only,
+     * or <i>null</i> if <i>e</i> is not a logical expression over literals, if it needs more than
+     * <i>maxClauses</i> clauses or if one of them has more than <i>maxClauseSize</i> literals
+     * (no variable is created in that case)
+     */
+    public static Constraint toConstraint(ReExpression e, int maxClauses, int maxClauseSize) {
         if (!(e instanceof LoExpression)) {
             return null;
         }
         CNF cnf = new CNF(maxClauses);
         List<List<Lit>> clauses = cnf.cnf(e, true);
-        if (clauses == null || clauses.isEmpty()) {
+        if (clauses == null || clauses.isEmpty() || clauses.stream().anyMatch(c -> c.size() > maxClauseSize)) {
             return null;
         }
         Model model = e.getModel();
