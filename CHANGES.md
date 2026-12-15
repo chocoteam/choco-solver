@@ -12,6 +12,10 @@ NEXT MILESTONE
   Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
   LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
 
+#### Parsers
+- FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
+- FlatZinc: fix `set_symdiff(a, b, c)`: it was posted as two partitions which forced `a` and `b` to be equal, so `c` was always empty and every other solution was lost
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:

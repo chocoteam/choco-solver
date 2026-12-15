@@ -379,4 +379,81 @@ public class FlatzincModelTest {
         }
         Assert.assertEquals(model.getSolver().getSolutionCount(), 0);
     }
+
+    private static long countSolutions(String fzn) {
+        InputStream in = new ByteArrayInputStream(fzn.getBytes());
+        Flatzinc flatzinc = new Flatzinc(true, false, 1);
+        flatzinc.createSolver();
+        flatzinc.parse(flatzinc.getModel(), flatzinc.datas[0], in);
+        Model model = flatzinc.getModel();
+        while (model.getSolver().solve()) {
+            flatzinc.datas[0].onSolution();
+        }
+        return model.getSolver().getSolutionCount();
+    }
+
+    @Test(groups = "1s")
+    public void testSetDiffSubtrahendOutsideUniverse() {
+        // Issue #1304: r = s \ {0, 2}, with 0 outside the universe of s
+        Assert.assertEquals(countSolutions(
+                "var set of 2..3: s:: output_var;\n" +
+                        "var set of 2..3: r:: output_var;\n" +
+                        "constraint set_diff(s,{0,2},r);\n" +
+                        "constraint set_in(3,s);\n" +
+                        "solve satisfy;\n"), 2);
+    }
+
+    @Test(groups = "1s")
+    public void testSetDiffSubtrahendNotSubset() {
+        // Issue #1304: solutions where 2 is not in s were lost
+        Assert.assertEquals(countSolutions(
+                "var set of 2..3: s:: output_var;\n" +
+                        "var set of 2..3: r:: output_var;\n" +
+                        "constraint set_diff(s,{2},r);\n" +
+                        "solve satisfy;\n"), 4);
+    }
+
+    @Test(groups = "1s")
+    public void testSetDiffVariables() {
+        // r = s \ t for every s, t subsets of 1..3: 8 * 8 solutions
+        Assert.assertEquals(countSolutions(
+                "var set of 1..3: s:: output_var;\n" +
+                        "var set of 1..3: t:: output_var;\n" +
+                        "var set of 0..4: r:: output_var;\n" +
+                        "constraint set_diff(s,t,r);\n" +
+                        "solve satisfy;\n"), 64);
+    }
+
+    @Test(groups = "1s")
+    public void testSetSymdiffVariables() {
+        // r = s symdiff t for every s, t subsets of 1..3: 8 * 8 solutions
+        Assert.assertEquals(countSolutions(
+                "var set of 1..3: s:: output_var;\n" +
+                        "var set of 1..3: t:: output_var;\n" +
+                        "var set of 1..3: r:: output_var;\n" +
+                        "constraint set_symdiff(s,t,r);\n" +
+                        "solve satisfy;\n"), 64);
+    }
+
+    @Test(groups = "1s")
+    public void testSetSymdiffDifferentUniverses() {
+        // r is free to hold every value of s symdiff t, with s in 1..3 and t in 2..4
+        Assert.assertEquals(countSolutions(
+                "var set of 1..3: s:: output_var;\n" +
+                        "var set of 2..4: t:: output_var;\n" +
+                        "var set of 0..5: r:: output_var;\n" +
+                        "constraint set_symdiff(s,t,r);\n" +
+                        "solve satisfy;\n"), 64);
+    }
+
+    @Test(groups = "1s")
+    public void testSetSymdiffConstant() {
+        // r = s symdiff {0, 2} with s in 2..3: r is {0} plus (s symdiff {2})
+        Assert.assertEquals(countSolutions(
+                "var set of 2..3: s:: output_var;\n" +
+                        "var set of 0..3: r:: output_var;\n" +
+                        "constraint set_symdiff(s,{0,2},r);\n" +
+                        "constraint set_in(3,r);\n" +
+                        "solve satisfy;\n"), 2);
+    }
 }
