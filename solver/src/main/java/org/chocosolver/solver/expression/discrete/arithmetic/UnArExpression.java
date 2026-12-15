@@ -98,9 +98,7 @@ public class UnArExpression implements ArExpression {
                     me = model.abs(v);
                     break;
                 case SQR:
-                    int[] bounds = VariableUtils.boundsForMultiplication(v, v);
-                    me = model.intVar(model.generateName("sqr_exp_"), bounds[0], bounds[1]);
-                    model.square(me, v).post();
+                    me = model.square(model.generateName("sqr_exp_"), v);
                     break;
                 default:
                     throw new UnsupportedOperationException("Unary arithmetic expressions does not support " + op.name());

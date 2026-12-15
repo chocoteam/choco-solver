@@ -10,12 +10,14 @@ import org.chocosolver.solver.Model;
 import org.chocosolver.solver.Providers;
 import org.chocosolver.solver.SettingsBuilder;
 import org.chocosolver.solver.constraints.extension.Tuples;
+import org.chocosolver.solver.exception.SolverException;
 import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.search.strategy.assignments.DecisionOperatorFactory;
 import org.chocosolver.solver.search.strategy.selectors.values.IntDomainMin;
 import org.chocosolver.solver.search.strategy.selectors.variables.Random;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.Task;
+import org.chocosolver.solver.variables.view.integer.IntAffineView;
 import org.chocosolver.util.tools.ArrayUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -456,17 +458,18 @@ public class LcgBoundedDomainTest {
 
     @Test(groups = {"1s", "lcg"}, timeOut = 60000)
     public void testSquareExpression() {
-        // x * x is a power constraint, whose result has 1765 values: bounded with LCG
+        // x * x is a power constraint, whose bounds [0, 1764] would give a bounded result with LCG
         for (boolean lcg : new boolean[]{false, true}) {
             int[] dx = {0, 42};
-            IntVar[] z = new IntVar[1];
+            boolean withLcg = lcg;
             long n = countWithTables(lcg, m -> {
                 IntVar x = m.intVar("x", dx[0], dx[1]);
-                z[0] = x.mul(x).intVar();
-                return new IntVar[]{x, null, z[0]};
+                IntVar z = x.mul(x).intVar();
+                // with LCG, the result is created over the reachable values (the 43 squares), otherwise over [0, 1764]
+                Assert.assertEquals(z.getDomainSize(), withLcg ? 43 : 1765);
+                return new IntVar[]{x, null, z};
             }, v -> v[0] * v[0]);
             Assert.assertEquals(n, 43, "lcg=" + lcg);
-            Assert.assertEquals(z[0].hasEnumeratedDomain(), !lcg);
         }
     }
 
@@ -518,5 +521,71 @@ public class LcgBoundedDomainTest {
                 return new IntVar[]{x, null, z};
             }, modXcZ), eModXcZ, "mod(X, 4, Z), lcg=" + lcg);
         }
+    }
+
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000)
+    public void testTimesResultVariable() {
+        for (boolean lcg : new boolean[]{false, true}) {
+            for (boolean tables : new boolean[]{false, true}) {
+                Model m = new Model(SettingsBuilder.init().setLCG(lcg).setEnableTableSubstitution(tables));
+                IntVar x = m.intVar("x", -3, 4);
+                IntVar y = m.intVar("y", 2, 5);
+                IntVar z = m.times("z", x, y);
+                if (tables) {
+                    // the values reached by x * y
+                    Assert.assertEquals(z.getDomainSize(), 23, "lcg=" + lcg);
+                } else {
+                    Assert.assertEquals(new int[]{z.getLB(), z.getUB()}, new int[]{-15, 20}, "lcg=" + lcg);
+                }
+                m.getSolver().setSearch(Search.inputOrderLBSearch(x, y, z));
+                while (m.getSolver().solve()) {
+                    Assert.assertEquals(z.getValue(), x.getValue() * y.getValue());
+                }
+                Assert.assertEquals(m.getSolver().getSolutionCount(), 32, "lcg=" + lcg + ", tables=" + tables);
+            }
+        }
+    }
+
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000)
+    public void testSquareResultVariable() {
+        for (boolean lcg : new boolean[]{false, true}) {
+            for (boolean tables : new boolean[]{false, true}) {
+                Model m = new Model(SettingsBuilder.init().setLCG(lcg).setEnableTableSubstitution(tables));
+                IntVar x = m.intVar("x", -3, 4);
+                if (lcg && !tables) {
+                    // with LCG, the power constraint needs a table
+                    Assert.assertThrows(SolverException.class, () -> m.square("z", x));
+                    continue;
+                }
+                IntVar z = m.square("z", x);
+                IntVar sqr = x.sqr().intVar();
+                Assert.assertEquals(new int[]{sqr.getLB(), sqr.getUB(), sqr.getDomainSize()},
+                        new int[]{z.getLB(), z.getUB(), z.getDomainSize()});
+                if (lcg && tables) {
+                    // 0, 1, 4, 9, 16
+                    Assert.assertEquals(z.getDomainSize(), 5, "lcg=" + lcg);
+                } else {
+                    Assert.assertEquals(new int[]{z.getLB(), z.getUB()}, new int[]{0, 16}, "lcg=" + lcg);
+                }
+                m.getSolver().setSearch(Search.inputOrderLBSearch(x, z));
+                while (m.getSolver().solve()) {
+                    Assert.assertEquals(z.getValue(), x.getValue() * x.getValue());
+                }
+                Assert.assertEquals(m.getSolver().getSolutionCount(), 8, "lcg=" + lcg + ", tables=" + tables);
+            }
+        }
+    }
+
+    @Test(groups = {"1s", "lcg"}, timeOut = 60000)
+    public void testTimesByConstantIsView() {
+        // with a constant factor, the result is an affine view: no table, no enumerated domain
+        Model m = new Model(SettingsBuilder.init().setLCG(true).setEnableTableSubstitution(true));
+        IntVar x = m.intVar("x", 0, 2000, false);
+        IntVar z = m.times("z", x, m.intVar(3));
+        Assert.assertTrue(z instanceof IntAffineView);
+        Assert.assertSame(m.times("t", m.intVar(3), x), z);
+        Assert.assertSame(m.times("u", x, m.intVar(1)), x);
+        Assert.assertEquals(m.square("s", m.intVar(-4)).getValue(), 16);
+        Assert.assertEquals(m.getNbCstrs(), 0);
     }
 }
