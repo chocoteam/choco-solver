@@ -20,6 +20,12 @@ import org.chocosolver.util.tools.ArrayUtils;
  * Solver constraint of the LexChain constraint.
  * Allows to sort lexical chain with strict lexicographic ordering or not.
  * <br/>
+ * Implements the filtering algorithm of M. Carlsson and N. Beldiceanu, "Arc-Consistency for a Chain of
+ * Lexicographic Ordering Constraints", SICS Technical Report T2002:18, 2002 (Algorithm 3): at each call, the
+ * feasible upper bounds are computed from the last vector to the first one, the feasible lower bounds from the
+ * first vector to the last one, then each vector is filtered between its bounds.
+ * The paper shows that one run reaches the fixpoint only if there is no variable aliasing (Proposition 2).
+ * <br/>
  *
  * @author Ashish
  * @author Charles Prud'homme
@@ -92,24 +98,8 @@ public class PropLexChain extends Propagator<IntVar> {
 
     @Override
     public void propagate(int idxVarInProp, int mask) throws ContradictionException {
-        int vec_idx = idxVarInProp % M;
-        if (IntEventType.isDecupp(mask)) {
-            for (int i = 0; i < N; i++) {
-                UB[vec_idx][i] = x[vec_idx][i].getUB();
-            }
-            for (int i = vec_idx - 1; i >= 0; i--) {
-                computeUB(x[i], UB[i + 1], UB[i]);
-            }
-        }
-        if (IntEventType.isInclow(mask)) {
-            for (int i = 0; i < N; i++) {
-                LB[vec_idx][i] = x[vec_idx][i].getLB();
-            }
-
-            for (int i = vec_idx + 1; i < M; i++) {
-                computeLB(x[i], LB[i - 1], LB[i]);
-            }
-        }
+        // the bounds of all the vectors are recomputed by the full propagation: updating them here
+        // would be useless work (they are not restored on backtrack, so they cannot be used incrementally)
         forcePropagate(PropagatorEventType.FULL_PROPAGATION);
     }
 
