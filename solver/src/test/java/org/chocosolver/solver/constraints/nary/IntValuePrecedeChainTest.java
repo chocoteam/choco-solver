@@ -102,6 +102,26 @@ public class IntValuePrecedeChainTest {
         return count;
     }
 
+    private static long countAffineView(boolean bounded, int seed) {
+        Model model = new Model(SettingsBuilder.init().setModelChecker(s -> true).build());
+        IntVar[] ys = model.intVarArray("y", 4, 0, 2, bounded);
+        IntVar[] vars = new IntVar[4];
+        for (int i = 0; i < 4; i++) {
+            vars[i] = model.intAffineView(2, ys[i], 0); // {0, 2, 4}
+        }
+        model.intValuePrecedeChain(vars, 0, 2).post();
+        if (seed >= 0) {
+            // branch on ys: refuting a value of a view over a bounded domain may have no effect
+            model.getSolver().setSearch(randomSearch(ys, seed));
+        }
+        long count = 0;
+        while (model.getSolver().solve()) {
+            Assert.assertEquals(model.getSolver().isSatisfied(), ESat.TRUE, Arrays.toString(vars));
+            count++;
+        }
+        return count;
+    }
+
     @Test(groups = "1s")
     public void testBoundedDomains1303() {
         int[][] vs = {{1, 2}, {0, 2}, {0, 1}, {2, 1}, {1, 0}, {0, 1, 2}, {2, 0, 1}};
@@ -111,6 +131,11 @@ public class IntValuePrecedeChainTest {
             for (int seed = 0; seed < 20; seed++) {
                 Assert.assertEquals(countBounded(true, v, seed), expected, Arrays.toString(v));
             }
+        }
+        long expected = countAffineView(false, -1);
+        Assert.assertEquals(countAffineView(true, -1), expected);
+        for (int seed = 0; seed < 20; seed++) {
+            Assert.assertEquals(countAffineView(true, seed), expected);
         }
     }
 }
