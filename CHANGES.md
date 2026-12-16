@@ -18,8 +18,11 @@ NEXT MILESTONE
   (`UnsupportedOperationException: IntVarLazyLit does not support this type of literal`): `table` and `element` (turned into clauses),
   `element` over variables, `inverseChanneling` and `intValuePrecedeChain` channel an enumerated copy of the bounded variables
   (for `table` and `element`, restricted to the values of the tuples);
-  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals;
-  an affine view `a.x + b` with `a > 1` over a bounded variable no longer claims an enumerated domain (#1286)
+  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals (#1286)
+- An affine view `a.x + b` (`|a| > 1`, e.g. `model.mul(x, 2)`) over a bounded variable no longer claims an enumerated domain, with or without LCG:
+  a value between the bounds of the view could not be removed (`removeValue` ignored it), and propagators that relied on the removal
+  could accept a wrong solution (e.g. `notMember(model.intView(2, x, 1), new int[]{1, 5})` accepted 5).
+  `notMember` over a bounded variable with holes (such a view) no longer becomes passive while a forbidden value remains
 - LCG: `intVar(name, lb, ub)` (and the arrays and matrices built the same way) creates a bounded domain from 1,000 values, instead of 65,536:
   an enumerated domain creates about two SAT literals per value as soon as it is created, a bounded one creates its literals lazily.
   Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`

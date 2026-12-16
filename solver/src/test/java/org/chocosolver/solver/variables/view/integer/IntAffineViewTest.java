@@ -322,4 +322,27 @@ public class IntAffineViewTest {
         }
         assertEquals(m.getSolver().getSolutionCount(), 1);
     }
+
+    /**
+     * A scaled view of a bounded variable cannot lose a value inside its domain, so it must not claim an
+     * enumerated domain. notMember used to remove 2.x + 1 = 1 (a bound), fail silently to remove 5 (x = 2,
+     * inside the bounds of x) and go passive, accepting y = 5.
+     */
+    @Test(groups = "1s", timeOut = 60000, dataProviderClass = Providers.class, dataProvider = "trueOrFalse")
+    public void testScaledViewOfBoundedVarIsBounded(boolean lcg) {
+        for (int a : new int[]{2, -2}) {
+            Model m = new Model(SettingsBuilder.init().setLCG(lcg));
+            IntVar x = m.intVar("x", 0, 5, true);
+            IntVar y = m.intAffineView(a, x, 1);
+            Assert.assertFalse(y.hasEnumeratedDomain());
+            int[] forbidden = {1, a * 2 + 1};
+            m.notMember(y, forbidden).post();
+            m.getSolver().setSearch(inputOrderLBSearch(x));
+            Set<Integer> actual = new HashSet<>();
+            while (m.getSolver().solve()) {
+                actual.add(x.getValue());
+            }
+            assertEquals(actual, new HashSet<>(Arrays.asList(1, 3, 4, 5)), "a=" + a + ", lcg=" + lcg);
+        }
+    }
 }

@@ -145,6 +145,8 @@ bound. Otherwise, the method returns `false` **without any error**.
 - `model.intVar(name, lb, ub)` picks a bounded domain if `ub - lb + 1 >= settings.getEnumeratedDomainSizeThreshold()`
   (65,536), or, with LCG, `settings.getEnumeratedDomainSizeThresholdWithLcg()` (1,000): with LCG, test bounded domains.
 - `model.intVar(name, int[])` creates an enumerated domain, possibly with holes.
+- An affine view `a.x + b` (`|a| > 1`) over a bounded `x` is a **bounded domain with holes**: it only holds
+  the values `a.v + b`, but a value between its bounds cannot be removed. `hasEnumeratedDomain()` returns that of `x`.
 
 **How**, depending on the case:
 - **Accept bound consistency** and tighten bounds in cascade: while the current bound is unsupported,
@@ -153,6 +155,12 @@ bound. Otherwise, the method returns `false` **without any error**.
 - **Create an enumerated copy** linked by equality when arc consistency is required (see `count` with
   a bounded `value`). Rule 1.2, option 2, then applies.
 - In every case, **document in the Javadoc** the consistency level reached for each domain type.
+- **Before becoming passive** (or concluding entailment) after removals, check the domain itself,
+  e.g. `!set.intersect(var)`, unless `var.hasEnumeratedDomain()`. On a bounded domain with holes, the
+  domain is neither an interval nor fully filtered: "not included in the forbidden values" is not
+  "disjoint from them".
+
+**Ref.** `PropNotMember#enforce`, `NotMemberTest#testBoundedVariableWithHoles`, `CHANGES.md`.
 
 ### 2.2 Do not express a contract with `assert`
 
@@ -201,7 +209,7 @@ Enumerated variables are wrapped in `IntVarEagerLit`, which supports them.
 **How.** Either write reasons with bound literals only, or, in the factory, channel an enumerated copy when
 `isLCG() && !x.hasEnumeratedDomain()` (see `boolsIntChanneling`, or `LcgDomains.enumeratedCopies` as in `table`,
 `element`, `inverseChanneling`; the copy follows rule 1.2, option 2).
-Note that, with LCG, an affine view `a.x + b` (`a > 1`) over a bounded `x` reports a bounded domain:
+Note that an affine view `a.x + b` (`|a| > 1`) over a bounded `x` reports a bounded domain (rule 2.1):
 its literals are those of `x`.
 Cover the case with a test run with `SettingsBuilder.init().setLCG(true)` on a bounded domain.
 
@@ -360,7 +368,8 @@ Example: `CountTest#testCountBoundedValueVsDecomposition`.
 ### 4.3 Cover the three domain shapes
 
 **Enumerated**, **bounded** and **with holes** (`intVar(name, int[])`). Many bugs only show up
-on a bounded domain (rule 2.1).
+on a bounded domain (rule 2.1). A bounded domain with holes is obtained with an affine view,
+e.g. `model.intView(2, x, 1)` over a bounded `x`.
 
 ### 4.4 Test reification, not only `post()`
 

@@ -15,6 +15,8 @@ import java.util.Random;
 import static org.chocosolver.solver.constraints.checker.DomainBuilder.buildFullDomains;
 import static org.chocosolver.solver.search.strategy.Search.inputOrderLBSearch;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotEquals;
 
 /**
  * <br/>
@@ -115,6 +117,27 @@ public class NotMemberTest {
         while (s.getSolver().solve()) ;
         assertEquals(s.getSolver().getSolutionCount(), 4);
 
+    }
+
+    /**
+     * A bounded variable with holes: y = 2.x + 1 over a bounded x. Removing 1 raises the lower bound,
+     * removing 5 (x = 2, inside the bounds of x) has no effect. The propagator used to go passive anyway
+     * (it tested that the domain was not included in the forbidden values instead of disjoint from them),
+     * and y = 5 was accepted.
+     */
+    @Test(groups = "1s", timeOut = 60000)
+    public void testBoundedVariableWithHoles() {
+        Model m = new Model();
+        IntVar x = m.intVar("x", 0, 5, true);
+        IntVar y = m.intAffineView(2, x, 1);
+        assertFalse(y.hasEnumeratedDomain());
+        m.notMember(y, new int[]{1, 5}).post();
+        m.getSolver().setSearch(inputOrderLBSearch(x));
+        while (m.getSolver().solve()) {
+            assertNotEquals(y.getValue(), 1);
+            assertNotEquals(y.getValue(), 5);
+        }
+        assertEquals(m.getSolver().getSolutionCount(), 4);
     }
 
 }
