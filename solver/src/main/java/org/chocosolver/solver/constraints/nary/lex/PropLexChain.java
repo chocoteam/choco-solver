@@ -12,7 +12,6 @@ import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.events.IntEventType;
-import org.chocosolver.solver.variables.events.PropagatorEventType;
 import org.chocosolver.util.ESat;
 import org.chocosolver.util.tools.ArrayUtils;
 
@@ -53,7 +52,7 @@ public class PropLexChain extends Propagator<IntVar> {
     private final IntVar[][] x;
 
     public PropLexChain(IntVar[][] variables, boolean strict) {
-        super(ArrayUtils.flatten(variables), PropagatorPriority.LINEAR, true);
+        super(ArrayUtils.flatten(variables), PropagatorPriority.LINEAR, false);
         M = variables.length;
         this.N = variables[0].length;
         this.x = new IntVar[M][N];
@@ -74,33 +73,24 @@ public class PropLexChain extends Propagator<IntVar> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
-        if (PropagatorEventType.isFullPropagation(evtmask)) {
-            for (int i = 0; i < N; i++) {
-                UB[M - 1][i] = x[M - 1][i].getUB();
-            }
+        for (int i = 0; i < N; i++) {
+            UB[M - 1][i] = x[M - 1][i].getUB();
+        }
 
-            for (int i = M - 2; i >= 0; i--) {
-                computeUB(x[i], UB[i + 1], UB[i]);
-            }
+        for (int i = M - 2; i >= 0; i--) {
+            computeUB(x[i], UB[i + 1], UB[i]);
+        }
 
-            for (int i = 0; i < N; i++) {
-                LB[0][i] = x[0][i].getLB();
-            }
+        for (int i = 0; i < N; i++) {
+            LB[0][i] = x[0][i].getLB();
+        }
 
-            for (int i = 1; i < M; i++) {
-                computeLB(x[i], LB[i - 1], LB[i]);
-            }
+        for (int i = 1; i < M; i++) {
+            computeLB(x[i], LB[i - 1], LB[i]);
         }
         for (int i = 0; i < M; i++) {
             boundsLex(LB[i], x[i], UB[i]);
         }
-    }
-
-    @Override
-    public void propagate(int idxVarInProp, int mask) throws ContradictionException {
-        // the bounds of all the vectors are recomputed by the full propagation: updating them here
-        // would be useless work (they are not restored on backtrack, so they cannot be used incrementally)
-        forcePropagate(PropagatorEventType.FULL_PROPAGATION);
     }
 
     @Override
