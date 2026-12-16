@@ -65,6 +65,8 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
+
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
 - Jean-Guillaume Fages <jg.fages@cosling.com>

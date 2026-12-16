@@ -169,4 +169,54 @@ public class PropIncreasingTest {
         Assert.assertEquals(s.getSolutionCount(), 6);
     }
 
+    /**
+     * A variable occurring several times: same solutions as a brute force enumeration, without any invalid solution.
+     */
+    @Test(groups = "1s", timeOut = 60000)
+    public void testRepeatedVariables() {
+        java.util.Random random = new java.util.Random(0);
+        int seed = 0;
+        for (int p = 1; p <= 3; p++) { // number of distinct variables
+            for (int n = 2; n <= 4; n++) { // size of the sequence
+                for (int lb = -1; lb <= 0; lb++) {
+                    for (int ub = lb + 1; ub <= lb + 4; ub++) {
+                        for (int delta = -1; delta <= 2; delta++) {
+                            for (boolean bounded : new boolean[]{true, false}) {
+                                int[] idx = new int[n];
+                                for (int i = 0; i < n; i++) {
+                                    idx[i] = random.nextInt(p);
+                                }
+                                Model model = new Model();
+                                IntVar[] pool = model.intVarArray("x", p, lb, ub, bounded);
+                                IntVar[] X = new IntVar[n];
+                                for (int i = 0; i < n; i++) {
+                                    X[i] = pool[idx[i]];
+                                }
+                                model.increasing(X, delta).post();
+                                model.getSolver().setSearch(Search.randomSearch(pool, seed++));
+                                long count = model.getSolver().streamSolutions().count();
+                                int k = ub - lb + 1;
+                                long expected = 0;
+                                int[] val = new int[p];
+                                for (int t = 0; t < Math.pow(k, p); t++) {
+                                    for (int v = 0, r = t; v < p; v++, r /= k) {
+                                        val[v] = lb + r % k;
+                                    }
+                                    boolean ok = true;
+                                    for (int i = 0; i < n - 1 && ok; i++) {
+                                        ok = val[idx[i]] + delta <= val[idx[i + 1]];
+                                    }
+                                    if (ok) {
+                                        expected++;
+                                    }
+                                }
+                                Assert.assertEquals(count, expected, java.util.Arrays.toString(idx) + " in [" + lb + "," + ub + "], delta " + delta);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
