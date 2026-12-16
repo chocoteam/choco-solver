@@ -17,6 +17,8 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- Fix `lexChainLess` and `lexChainLessEq` accepting a wrong solution (`InvalidSolutionException`) when the vectors share variables (e.g. a vector and a permutation of it, as in symmetry-breaking constraints): the propagator now filters up to its fixpoint in that case
+
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
 - Jean-Guillaume Fages <jg.fages@cosling.com>
