@@ -85,6 +85,11 @@ And, finally, for weighted sums, one should use the `scalar` constraint:
 {{< example "modeling/IntConstraints" "scalar" >}}
 {{< /tabpane >}}
 
+When posted, `sum` and `scalar` are simplified: constants are folded, a variable that appears several times gets the sum
+of its coefficients, and the coefficients are divided by their greatest common divisor, the constant being rounded
+accordingly (`2x + 4y <= 9` becomes `x + 2y <= 4`). A sum over many variables (more than
+`Settings.getMinCardForSumDecomposition()`, 50 by default) is decomposed into partial sums, grouped by coefficient.
+
 ## Remarkable global constraints
 
 There exists a wide range of global constraints. In this section, we only list some of them. All of them are accessible through the `model` API.

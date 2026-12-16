@@ -125,7 +125,24 @@ if (ref().getSolver().isLCG()) {
 **Why.** In LCG, every domain modification needs an explanation (rule 3.1).
 A propagator that does not provide one makes clause learning unsound.
 
-### 1.6 Name internally created objects
+### 1.6 LCG: a table is turned into clauses, estimate its size before substituting
+
+**Rule.** With LCG, do not replace a constraint whose propagator is explained by a table without bounding
+the size of the table.
+
+**Why.** With LCG, `table` is turned into clauses when created (`ISatFactory#addTable`): about one SAT variable
+and `arity` binary clauses per tuple, plus support clauses. `canBeTupled` only bounds the product of the domain
+sizes (`maxTupleSizeForSubstitution`, 10,000): a linear equality over 13 booleans gives 8,192 tuples and
+about 115,000 clauses. The table is also a void constraint, which cannot be reified.
+Measured on assignment and knapsack models, the explained `PropScalar` solves faster than the tables
+(e.g., an assignment with capacities proved in under 1 s instead of not proved in 20 s).
+
+**How.** `IntLinCombFactory#selectScalar` keeps `PropScalar` with LCG. For another constraint, keep the
+explained propagator, or estimate `#tuples x arity` and substitute only under a small budget.
+
+**Ref.** `ScalarGcdTest`, `CHANGES.md`.
+
+### 1.7 Name internally created objects
 
 Use `model.generateName("PREFIX_")` for auxiliary variables. Names stay unique
 and readable in traces.
