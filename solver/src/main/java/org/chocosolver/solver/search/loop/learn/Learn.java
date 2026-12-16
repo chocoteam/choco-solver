@@ -6,6 +6,7 @@
  */
 package org.chocosolver.solver.search.loop.learn;
 
+import org.chocosolver.solver.exception.ContradictionException;
 
 /**
  * The "Learn" component
@@ -30,5 +31,15 @@ public interface Learn {
      * Forget some pieces of knowledge.
      */
     void forget();
+
+    /**
+     * Called by {@link org.chocosolver.solver.Solver#restart()} once back at the root node, before the propagation:
+     * the knowledge undone by the restart can be posted again.
+     *
+     * @throws ContradictionException if the knowledge is inconsistent at the root node: the search is over
+     */
+    default void onRestart() throws ContradictionException {
+        // nothing to do by default
+    }
 
 }

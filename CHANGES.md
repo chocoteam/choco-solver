@@ -37,6 +37,12 @@ NEXT MILESTONE
   With LCG, a linear equality is no longer turned into a table (that is, into clauses): `PropScalar` is explained.
   Posting `2.b1 + ... + 2.b156 <= 30` over booleans with LCG and table substitution created 1,376,736 clauses (256 MB), it now creates none;
   a reified linear equality no longer fails with LCG and table substitution ("Cannot reify a constraint without propagator")
+- LCG: a satisfaction problem (no objective) solved with `Solver.setRestartOnSolutions()` enumerated the same solutions forever,
+  and a solution found at the root node (no decision) left the SAT solver below its root level
+  (`AssertionError` in `MiniSat.simplify` at the next restart). The clause excluding a solution, analyzed on the solution, is now
+  added at the root node by the restart that follows (`Learn.onRestart()`, called by `Solver.restart()`), the unit clauses
+  learnt from solutions are assigned again at each restart, and a solution at the root node ends the search without analyzing an empty clause.
+  Add `MiniSat.addUnforgettableLearnt(TIntList)` and `MiniSat.getRootLevel()`
 - LCG: a solver can solve again after `Solver.reset()`. The new search failed whatever the first one was (first solution, all solutions,
   `findOptimalSolution`, `findLexOptimalSolution`): `IndexOutOfBoundsException` in `MiniSat.addLearnt`, "Unexpected contradiction ... sat failure",
   or a search that never ended. `reset()` now also cancels the SAT trail back to the root world (literals fixed by the previous search,

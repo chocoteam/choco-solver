@@ -372,14 +372,7 @@ public class MiniSat implements SatFactory {
             moveHighestDecisionLitToPos1(cr);
             learnts.add(cr);
             if (unforgettable) { // in the case of a solution, for instance.
-                if (learnts.size() > 1) {
-                    // swap the clause with the first removable clause
-                    learnts.set(learnts.size() - 1, learnts.get(learnt_first_removable));
-                    // replace it by the new clause
-                    learnts.set(learnt_first_removable, cr);
-                }
-                // increment the index
-                learnt_first_removable++;
+                makeUnforgettable(cr);
             }
             attachClause(cr);
             claBumpActivity(cr);
@@ -392,6 +385,38 @@ public class MiniSat implements SatFactory {
             learntsize_adjust_cnt = (int) learntsize_adjust_confl;
             max_learnts *= learntsize_inc;
         }
+    }
+
+    /**
+     * Move the last learnt clause among the unforgettable ones, which a reduction of the database does not remove.
+     *
+     * @param cr the last learnt clause
+     */
+    private void makeUnforgettable(Clause cr) {
+        if (learnts.size() > 1) {
+            // swap the clause with the first removable clause
+            learnts.set(learnts.size() - 1, learnts.get(learnt_first_removable));
+            // replace it by the new clause
+            learnts.set(learnt_first_removable, cr);
+        }
+        // increment the index
+        learnt_first_removable++;
+    }
+
+    /**
+     * Add an unforgettable learnt clause at the root level, typically right after a restart.
+     * Unlike {@link #addLearnt(TIntList, boolean)}, no literal is asserted: all literals must be unassigned.
+     * As other learnt clauses, it is removed by {@link #deleteAllLearnedClauses()}.
+     *
+     * @param ps literals of the clause, at least two, all unassigned
+     */
+    public void addUnforgettableLearnt(TIntList ps) {
+        assert ps.size() > 1 : "a learnt clause added at root needs two literals at least";
+        assert java.util.Arrays.stream(ps.toArray()).allMatch(l -> valueLit(l) == lUndef) : "literals must be unassigned";
+        ArrayClause cr = new ArrayClause(ps, true);
+        learnts.add(cr);
+        makeUnforgettable(cr);
+        attachClause(cr);
     }
 
     /**
@@ -450,6 +475,13 @@ public class MiniSat implements SatFactory {
     // Gives the current decisionlevel.
     public int trailMarker() {
         return trail_markers_.size();
+    }
+
+    /**
+     * @return the root level: the conflict analysis ignores the literals assigned at or below this level
+     */
+    public int getRootLevel() {
+        return rootlvl;
     }
 
     // Overwrite the default root level (namely 0) -- for lcg
