@@ -16,6 +16,10 @@ import org.chocosolver.solver.variables.events.PropagatorEventType;
 import org.chocosolver.util.ESat;
 import org.chocosolver.util.tools.ArrayUtils;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 /**
  * Solver constraint of the LexChain constraint.
  * Allows to sort lexical chain with strict lexicographic ordering or not.
@@ -46,6 +50,10 @@ public class PropLexChain extends Propagator<IntVar> {
     // array of vectors in the lex chain constraint
     private final IntVar[][] x;
 
+    // true if a variable occurs more than once: filtering a vector may then change another one,
+    // and the propagator is not called again for its own modifications
+    private final boolean shared;
+
     public PropLexChain(IntVar[][] variables, boolean strict) {
         super(ArrayUtils.flatten(variables), PropagatorPriority.LINEAR, true);
         M = variables.length;
@@ -57,6 +65,9 @@ public class PropLexChain extends Propagator<IntVar> {
             p += N;
         }
         this.strict = strict;
+        Set<IntVar> distinct = Collections.newSetFromMap(new IdentityHashMap<>());
+        Collections.addAll(distinct, vars);
+        this.shared = distinct.size() < vars.length;
         UB = new int[M][N];
         LB = new int[M][N];
     }
@@ -68,26 +79,33 @@ public class PropLexChain extends Propagator<IntVar> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
-        if (PropagatorEventType.isFullPropagation(evtmask)) {
-            for (int i = 0; i < N; i++) {
-                UB[M - 1][i] = x[M - 1][i].getUB();
-            }
+        boolean full = PropagatorEventType.isFullPropagation(evtmask);
+        boolean changed;
+        do {
+            if (full) {
+                for (int i = 0; i < N; i++) {
+                    UB[M - 1][i] = x[M - 1][i].getUB();
+                }
 
-            for (int i = M - 2; i >= 0; i--) {
-                computeUB(x[i], UB[i + 1], UB[i]);
-            }
+                for (int i = M - 2; i >= 0; i--) {
+                    computeUB(x[i], UB[i + 1], UB[i]);
+                }
 
-            for (int i = 0; i < N; i++) {
-                LB[0][i] = x[0][i].getLB();
-            }
+                for (int i = 0; i < N; i++) {
+                    LB[0][i] = x[0][i].getLB();
+                }
 
-            for (int i = 1; i < M; i++) {
-                computeLB(x[i], LB[i - 1], LB[i]);
+                for (int i = 1; i < M; i++) {
+                    computeLB(x[i], LB[i - 1], LB[i]);
+                }
             }
-        }
-        for (int i = 0; i < M; i++) {
-            boundsLex(LB[i], x[i], UB[i]);
-        }
+            changed = false;
+            for (int i = 0; i < M; i++) {
+                changed |= boundsLex(LB[i], x[i], UB[i]);
+            }
+            full = true;
+            // with shared variables, filtering a vector may have changed the bounds of another one
+        } while (shared && changed);
     }
 
     @Override
@@ -152,32 +170,35 @@ public class PropLexChain extends Propagator<IntVar> {
      * @param a lexicographically smallest feasible lower bound
      * @param x the vector of variables among other vectors in the chain of vectors
      * @param b lexicographically largest feasible  upper bound
+     * @return true if a domain has been modified
      * @throws ContradictionException
      */
-    private void boundsLex(int[] a, IntVar[] x, int[] b) throws ContradictionException {
+    private boolean boundsLex(int[] a, IntVar[] x, int[] b) throws ContradictionException {
+        boolean changed = false;
         int i = 0;
         while (i < N && a[i] == b[i]) {
-            x[i].updateBounds(a[i], b[i], this);
+            changed |= x[i].updateBounds(a[i], b[i], this);
             i++;
         }
         if (i < N) {
-            x[i].updateBounds(a[i], b[i], this);
+            changed |= x[i].updateBounds(a[i], b[i], this);
         }
         if (i == N || x[i].nextValue(a[i]) < b[i]) {
-            return;
+            return changed;
         }
         i++;
         while (i < N && x[i].getLB() == b[i] && x[i].getUB() == a[i]) {
             if (x[i].hasEnumeratedDomain()) {
-                x[i].removeInterval(b[i] + 1, a[i] - 1, this);
+                changed |= x[i].removeInterval(b[i] + 1, a[i] - 1, this);
             }
             i++;
         }
         if (i < N) {
             if (x[i].hasEnumeratedDomain()) {
-                x[i].removeInterval(b[i] + 1, a[i] - 1, this);
+                changed |= x[i].removeInterval(b[i] + 1, a[i] - 1, this);
             }
         }
+        return changed;
     }
 
     /**

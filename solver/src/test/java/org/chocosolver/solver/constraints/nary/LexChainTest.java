@@ -169,6 +169,63 @@ public class LexChainTest {
         }
     }
 
+
+    /**
+     * Vectors sharing variables (e.g. a vector and a permutation of it, as in symmetry breaking constraints):
+     * same solutions as a brute force enumeration, without any invalid solution.
+     */
+    @Test(groups = "1s", timeOut = 60000)
+    public void testSharedVariables() {
+        Random random = new Random();
+        for (int seed = 0; seed < 300; seed++) {
+            random.setSeed(seed);
+            int n = 2 + random.nextInt(2); // number of vectors
+            int m = 2 + random.nextInt(3); // size of the vectors
+            int p = 2 + random.nextInt(3); // number of distinct variables
+            int k = 1 + random.nextInt(2); // upper bound of the domains
+            boolean strict = random.nextBoolean();
+            boolean bounded = random.nextBoolean();
+            int[][] idx = new int[n][m];
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < m; j++) {
+                    idx[i][j] = random.nextInt(p);
+                }
+            }
+            Model model = new Model();
+            IntVar[] pool = model.intVarArray("x", p, 0, k, bounded);
+            IntVar[][] X = new IntVar[n][m];
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < m; j++) {
+                    X[i][j] = pool[idx[i][j]];
+                }
+            }
+            if (strict) {
+                model.lexChainLess(X).post();
+            } else {
+                model.lexChainLessEq(X).post();
+            }
+            model.getSolver().setSearch(randomSearch(pool, seed));
+            long count = model.getSolver().streamSolutions().count();
+            // brute force
+            long expected = 0;
+            int[] val = new int[p];
+            for (int t = 0; t < Math.pow(k + 1, p); t++) {
+                for (int v = 0, r = t; v < p; v++, r /= k + 1) {
+                    val[v] = r % (k + 1);
+                }
+                boolean ok = true;
+                for (int i = 0; i < n - 1 && ok; i++) {
+                    int cmp = 0;
+                    for (int j = 0; j < m && cmp == 0; j++) {
+                        cmp = Integer.compare(val[idx[i][j]], val[idx[i + 1][j]]);
+                    }
+                    ok = cmp < 0 || cmp == 0 && !strict;
+                }
+                if (ok) {
+                    expected++;
+                }
+            }
+            assertEquals(count, expected, format("seed:%d", seed));
+        }
+    }
 }
-
-
