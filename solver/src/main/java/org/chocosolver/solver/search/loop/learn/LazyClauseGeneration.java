@@ -89,6 +89,9 @@ public class LazyClauseGeneration implements Learn {
 
     @Override
     public void init() {
+        // the counters of the solver are set to 0 when it is reset, before a new initial propagation
+        nbSolutions = mSolver.getSolutionCount();
+        nbRestarts = mSolver.getRestartCount();
         mSat.setRootLevel();
     }
 

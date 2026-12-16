@@ -1173,6 +1173,7 @@ public class MiniSat implements SatFactory {
             removeClause(c);
         }
         learnts.clear();
+        learnt_first_removable = 0;
     }
 
     public void doReduceDB() {

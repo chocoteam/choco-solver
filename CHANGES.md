@@ -37,6 +37,11 @@ NEXT MILESTONE
   With LCG, a linear equality is no longer turned into a table (that is, into clauses): `PropScalar` is explained.
   Posting `2.b1 + ... + 2.b156 <= 30` over booleans with LCG and table substitution created 1,376,736 clauses (256 MB), it now creates none;
   a reified linear equality no longer fails with LCG and table substitution ("Cannot reify a constraint without propagator")
+- LCG: a solver can solve again after `Solver.reset()`. The new search failed whatever the first one was (first solution, all solutions,
+  `findOptimalSolution`, `findLexOptimalSolution`): `IndexOutOfBoundsException` in `MiniSat.addLearnt`, "Unexpected contradiction ... sat failure",
+  or a search that never ended. `reset()` now also cancels the SAT trail back to the root world (literals fixed by the previous search,
+  including the unit clauses learnt at the root level), restores the consistency flag of the SAT solver, and resets the index of the
+  unforgettable learnt clauses; the counters of `LazyClauseGeneration` are synchronized at each initial propagation
 - Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
   the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
   with a constant factor, `times` returns an affine view
