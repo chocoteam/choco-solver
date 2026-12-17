@@ -30,9 +30,31 @@ NEXT MILESTONE
   Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
 - LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
   no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
+- `scalar` (and `sum`) divide the coefficients by their gcd when posted, and round the constant accordingly
+  (e.g., `2.x + 2.y <= 31` is `x + y <= 15`; `3.x + 6.y = 10` is the false constraint, `3.x + 6.y != 10` the true one).
+  A large sum is decomposed after this normalization, constants and duplicate variables being folded first;
+  its partial sums group the variables by coefficient and are divided by the gcd of their coefficients.
+  With LCG, a linear equality is no longer turned into a table (that is, into clauses): `PropScalar` is explained.
+  Posting `2.b1 + ... + 2.b156 <= 30` over booleans with LCG and table substitution created 1,376,736 clauses (256 MB), it now creates none;
+  a reified linear equality no longer fails with LCG and table substitution ("Cannot reify a constraint without propagator")
 - Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
   the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
   with a constant factor, `times` returns an affine view
+
+- Add `OnPostDecompositionConstraint`: a constraint replaced by an equivalent decomposition (clauses, other constraints)
+  when it is posted permanently before the resolution starts, and filtered by its propagators otherwise (reified,
+  posted temporarily or during the resolution). Unlike constraints decomposed when created, it is reifiable and has no effect
+  until it is posted. Adds `Constraint.isDecomposed()`
+- With LCG, `max` and `min` (`IntVar` and `BoolVar` variants) over Boolean arguments and target (Boolean variables, negations,
+  constants 0/1, integer variables of domain {0, 1}) are `OnPostDecompositionConstraint`s turned into clauses
+  (`target = or(vars)`, `target = and(vars)`) when posted. The `BoolVar` variants with more than two arguments were formerly
+  turned into clauses when created; they are now reifiable and have no effect until they are posted
+- `max(IntVar, IntVar[])` and `min(IntVar, IntVar[])` ignore the variables that cannot be the maximum (resp. minimum),
+  e.g., a variable whose upper bound is at most the lower bound of another one (`MinMaxPresolve`).
+  `max(String, IntVar[])` and `min(String, IntVar...)` do the same and give the result variable exact bounds;
+  when a single variable remains, it is returned instead of a new variable.
+  `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
+  and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)

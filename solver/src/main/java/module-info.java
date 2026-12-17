@@ -59,6 +59,7 @@ module org.chocosolver.solver {
     exports org.chocosolver.solver.constraints.nary.sat;
     exports org.chocosolver.solver.constraints.nary.sort;
     exports org.chocosolver.solver.constraints.nary.sum;
+    exports org.chocosolver.solver.constraints.presolve;
     exports org.chocosolver.solver.constraints.real;
     exports org.chocosolver.solver.constraints.reification;
     exports org.chocosolver.solver.constraints.set;

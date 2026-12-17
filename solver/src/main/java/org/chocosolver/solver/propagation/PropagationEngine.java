@@ -158,8 +158,11 @@ public class PropagationEngine {
             }
             Constraint[] constraints = model.getCstrs();
             for (Constraint constraint : constraints) {
-                Propagator<?>[] cprops = constraint.getPropagators();
-                Collections.addAll(propagators, cprops);
+                // a decomposed constraint is not propagated (see OnPostDecompositionConstraint)
+                if (!constraint.isDecomposed()) {
+                    Propagator<?>[] cprops = constraint.getPropagators();
+                    Collections.addAll(propagators, cprops);
+                }
             }
             if (model.getSettings().sortPropagatorActivationWRTPriority()) {
                 propagators.sort(
