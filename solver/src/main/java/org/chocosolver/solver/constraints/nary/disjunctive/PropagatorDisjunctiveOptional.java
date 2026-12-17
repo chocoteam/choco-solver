@@ -88,13 +88,16 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
 
     private boolean edgeFinding(List<Task> tasks) throws ContradictionException {
         boolean hasFiltered = false;
-        thetaLambdaTree.init(tasks, true);
         queueOptional.clear();
         for (int i = 0; i < tasks.size(); i++) {
             if (tasks.get(i).mustBePerformed()) {
                 queueOptional.add(i);
             }
         }
+        if (queueOptional.isEmpty()) {
+            return false;
+        }
+        thetaLambdaTree.init(tasks, true);
         queueOptional.sort(Comparator.comparingInt(i -> -tasks.get(i).getLct()));
         int q = 0;
         int j = queueOptional.get(q);

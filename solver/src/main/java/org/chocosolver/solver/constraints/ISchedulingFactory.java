@@ -86,7 +86,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         if (est == Integer.MAX_VALUE) { // either tasks.length == 0 or none of tasks may be performed
             return ref().taskVar(ref().intVar(0), ref().intVar(0), ref().boolVar(false));
         }
-        IntVar start = ref().intVar(est, lct - maxDuration);
+        IntVar start = ref().intVar(est, lct - minDuration);
         IntVar duration = ref().intVar(minDuration, maxDuration);
         IntVar end = ref().intVar(est + minDuration, lct);
         Task alter;
