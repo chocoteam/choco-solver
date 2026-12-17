@@ -12,13 +12,18 @@ import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.events.IntEventType;
-import org.chocosolver.solver.variables.events.PropagatorEventType;
 import org.chocosolver.util.ESat;
 import org.chocosolver.util.tools.ArrayUtils;
 
 /**
  * Solver constraint of the LexChain constraint.
  * Allows to sort lexical chain with strict lexicographic ordering or not.
+ * <br/>
+ * Implements the filtering algorithm of M. Carlsson and N. Beldiceanu, "Arc-Consistency for a Chain of
+ * Lexicographic Ordering Constraints", SICS Technical Report T2002:18, 2002 (Algorithm 3): at each call, the
+ * feasible upper bounds are computed from the last vector to the first one, the feasible lower bounds from the
+ * first vector to the last one, then each vector is filtered between its bounds.
+ * The paper shows that one run reaches the fixpoint only if there is no variable aliasing (Proposition 2).
  * <br/>
  *
  * @author Ashish
@@ -47,7 +52,7 @@ public class PropLexChain extends Propagator<IntVar> {
     private final IntVar[][] x;
 
     public PropLexChain(IntVar[][] variables, boolean strict) {
-        super(ArrayUtils.flatten(variables), PropagatorPriority.LINEAR, true);
+        super(ArrayUtils.flatten(variables), PropagatorPriority.LINEAR, false);
         M = variables.length;
         this.N = variables[0].length;
         this.x = new IntVar[M][N];
@@ -68,49 +73,24 @@ public class PropLexChain extends Propagator<IntVar> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
-        if (PropagatorEventType.isFullPropagation(evtmask)) {
-            for (int i = 0; i < N; i++) {
-                UB[M - 1][i] = x[M - 1][i].getUB();
-            }
+        for (int i = 0; i < N; i++) {
+            UB[M - 1][i] = x[M - 1][i].getUB();
+        }
 
-            for (int i = M - 2; i >= 0; i--) {
-                computeUB(x[i], UB[i + 1], UB[i]);
-            }
+        for (int i = M - 2; i >= 0; i--) {
+            computeUB(x[i], UB[i + 1], UB[i]);
+        }
 
-            for (int i = 0; i < N; i++) {
-                LB[0][i] = x[0][i].getLB();
-            }
+        for (int i = 0; i < N; i++) {
+            LB[0][i] = x[0][i].getLB();
+        }
 
-            for (int i = 1; i < M; i++) {
-                computeLB(x[i], LB[i - 1], LB[i]);
-            }
+        for (int i = 1; i < M; i++) {
+            computeLB(x[i], LB[i - 1], LB[i]);
         }
         for (int i = 0; i < M; i++) {
             boundsLex(LB[i], x[i], UB[i]);
         }
-    }
-
-    @Override
-    public void propagate(int idxVarInProp, int mask) throws ContradictionException {
-        int vec_idx = idxVarInProp % M;
-        if (IntEventType.isDecupp(mask)) {
-            for (int i = 0; i < N; i++) {
-                UB[vec_idx][i] = x[vec_idx][i].getUB();
-            }
-            for (int i = vec_idx - 1; i >= 0; i--) {
-                computeUB(x[i], UB[i + 1], UB[i]);
-            }
-        }
-        if (IntEventType.isInclow(mask)) {
-            for (int i = 0; i < N; i++) {
-                LB[vec_idx][i] = x[vec_idx][i].getLB();
-            }
-
-            for (int i = vec_idx + 1; i < M; i++) {
-                computeLB(x[i], LB[i - 1], LB[i]);
-            }
-        }
-        forcePropagate(PropagatorEventType.FULL_PROPAGATION);
     }
 
     @Override
