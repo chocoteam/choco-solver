@@ -56,6 +56,13 @@ NEXT MILESTONE
   `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
   and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
 
+- LCG: add `MiniSat.ConflictAnalysisListener`, attached with `MiniSat.addConflictAnalysisListener` (and removed with
+  `removeConflictAnalysisListener`): it is notified of each SAT variable bumped by the conflict analysis (`onVarBump`)
+  and of each learnt clause (`afterAnalysis`), for instance to follow the VSIDS activity of the variables from a variable
+  selector. Listeners survive `Solver.reset()` and a new learner, and cost nothing when there is none.
+  Add `MiniSat.variableOf(int)`, the variable a SAT variable is a literal of (`null` for a literal internal to the SAT solver).
+  The literals that replace unreliable ones in a learnt clause are now bumped as well
+
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
 - FlatZinc: fix `set_symdiff(a, b, c)`: it was posted as two partitions which forced `a` and `b` to be equal, so `c` was always empty and every other solution was lost
