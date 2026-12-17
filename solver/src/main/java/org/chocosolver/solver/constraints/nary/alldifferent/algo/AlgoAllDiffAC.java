@@ -258,12 +258,12 @@ public class AlgoAllDiffAC implements IAlldifferentAlgorithm {
     boolean filterVar(int i, int j, IntVar v, int k) throws ContradictionException {
         if (nodeSCC[i] != nodeSCC[j]) {
             if (matching[i] == j) { // fail fast
-                if (!v.getModel().getSolver().isLCG()) {
+                if (!aCause.lcg()) {
                     return v.instantiateTo(k, aCause);
                 }// else: ignore and let the loop empties the domain
             } else {
                 Reason reason = Reason.undef();
-                if (v.getModel().getSolver().isLCG()) {
+                if (aCause.lcg()) {
                     int nvars = 0;
                     int val;
                     set.clear();
@@ -317,7 +317,7 @@ public class AlgoAllDiffAC implements IAlldifferentAlgorithm {
         buildSCC();
         int j, ub;
         IntVar v;
-        if (aCause.getModel().getSolver().isLCG()) {
+        if (aCause.lcg()) {
             sorter.sort(order, n, (k, l) -> nodeSCC[k] - nodeSCC[l]); // todo extract
         }
         for (int i = 0; i < n; i++) {
@@ -326,7 +326,7 @@ public class AlgoAllDiffAC implements IAlldifferentAlgorithm {
         for (int i = 0; i < n; i++) {
             v = vars[i];
             if (!v.hasEnumeratedDomain()) {
-                assert !v.getModel().getSolver().isLCG() : "not implemented yet for LCG";
+                assert !aCause.lcg() : "not implemented yet for LCG";
                 ub = v.getUB();
                 for (int k = v.getLB(); k <= ub; k++) {
                     j = map.get(k);

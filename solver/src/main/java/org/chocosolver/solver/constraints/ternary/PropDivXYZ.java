@@ -17,6 +17,8 @@ import org.chocosolver.util.ESat;
 import org.chocosolver.util.tools.MathUtils;
 
 import static org.chocosolver.solver.variables.IntVar.LR_EQ;
+import static org.chocosolver.solver.variables.IntVar.LR_GE;
+import static org.chocosolver.solver.variables.IntVar.LR_LE;
 
 /**
  * X/Y = Z
@@ -104,7 +106,7 @@ public class PropDivXYZ extends Propagator<IntVar> {
                     // sZ = 0 && sX!=0 => |x| < |y|
                     if (Z.isInstantiatedTo(0) && !X.contains(0)) {
                         hasChanged |= absX.updateUpperBound(absY.getUB() - 1, this,
-                                lcg() ? this.r(0, Z.getValLit(), X.getLit(0, LR_EQ), absY.getMaxLit()) : Reason.undef());
+                                lcg() ? this.r(0, Z.getValLit(), xEq0Lit(), absY.getMaxLit()) : Reason.undef());
                     }
                     break;
                 case 5: // X and Z are instantiated
@@ -229,6 +231,18 @@ public class PropDivXYZ extends Propagator<IntVar> {
      * @param ub new upper bound
      * @throws org.chocosolver.solver.exception.ContradictionException
      */
+    /**
+     * @return a literal, currently false, stating that X = 0:
+     * the equality literal if X is enumerated, a bound literal otherwise (bounded variables provide no equality
+     * literal with LCG). Requires X not to contain 0.
+     */
+    private int xEq0Lit() {
+        if (X.hasEnumeratedDomain()) {
+            return X.getLit(0, LR_EQ);
+        }
+        return X.getLB() > 0 ? X.getLit(0, LR_LE) : X.getLit(0, LR_GE);
+    }
+
     private boolean inInterval(IntVar v, int lb, int ub, Reason r) throws ContradictionException {
         if (v.getLB() >= lb && v.getUB() <= ub) {
             setPassive(); // v is already included

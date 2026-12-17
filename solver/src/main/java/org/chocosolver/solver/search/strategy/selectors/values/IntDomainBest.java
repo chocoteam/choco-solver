@@ -199,6 +199,7 @@ public final class IntDomainBest implements IntValueSelector, Function<IntVar, O
             return Integer.MAX_VALUE;
         }
         model.getSolver().pushTrail();
+        model.getSolver().deactivateLcg();
         try {
             dop.apply(var, val, Cause.Null);
             model.getSolver().getEngine().propagate();
@@ -213,6 +214,7 @@ public final class IntDomainBest implements IntValueSelector, Function<IntVar, O
         } catch (ContradictionException cex) {
             cost = Integer.MAX_VALUE;
         }
+        model.getSolver().reactivateLcg();
         model.getSolver().getEngine().flush();
         model.getSolver().cancelTrail();
         return cost;

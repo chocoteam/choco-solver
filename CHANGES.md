@@ -8,10 +8,61 @@ NEXT MILESTONE
 ---------------------
 
 ### Major features:
+- LCG: explanations are no longer computed where they are useless: during the initial propagation, and during the look-ahead of `IntDomainBest` (each value is tried, then the deductions are undone).
+  Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
+  LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
+- `ifThen(BoolVar, Constraint)` (and so `ifThen(Constraint, Constraint)` and `ifThenElse`) half-reifies the constraint with `Constraint.impliedBy` instead of fully reifying it:
+  no boolean variable is created and the opposite of the constraint is no longer propagated (same filtering, fewer variables and propagators).
+  A constraint already reified is still linked to its boolean, and `ifThen` no longer fails when such a constraint is given with an instantiated `ifVar`
+- LCG: constraints whose clauses or explanations use equality literals accept bounded integer variables, which provide none
+  (`UnsupportedOperationException: IntVarLazyLit does not support this type of literal`): `table` and `element` (turned into clauses),
+  `element` over variables, `inverseChanneling` and `intValuePrecedeChain` channel an enumerated copy of the bounded variables
+  (for `table` and `element`, restricted to the values of the tuples);
+  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals (#1286)
+- An affine view `a.x + b` (`|a| > 1`, e.g. `model.mul(x, 2)`) over a bounded variable no longer claims an enumerated domain, with or without LCG:
+  a value between the bounds of the view could not be removed (`removeValue` ignored it), and propagators that relied on the removal
+  could accept a wrong solution (e.g. `notMember(model.intView(2, x, 1), new int[]{1, 5})` accepted 5).
+  `notMember` over a bounded variable with holes (such a view) no longer becomes passive while a forbidden value remains
+- LCG: `intVar(name, lb, ub)` (and the arrays and matrices built the same way) creates a bounded domain from 1,000 values, instead of 65,536:
+  an enumerated domain creates about two SAT literals per value as soon as it is created, a bounded one creates its literals lazily.
+  Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
+  (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
+  Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
+- LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
+  no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
+- `scalar` (and `sum`) divide the coefficients by their gcd when posted, and round the constant accordingly
+  (e.g., `2.x + 2.y <= 31` is `x + y <= 15`; `3.x + 6.y = 10` is the false constraint, `3.x + 6.y != 10` the true one).
+  A large sum is decomposed after this normalization, constants and duplicate variables being folded first;
+  its partial sums group the variables by coefficient and are divided by the gcd of their coefficients.
+  With LCG, a linear equality is no longer turned into a table (that is, into clauses): `PropScalar` is explained.
+  Posting `2.b1 + ... + 2.b156 <= 30` over booleans with LCG and table substitution created 1,376,736 clauses (256 MB), it now creates none;
+  a reified linear equality no longer fails with LCG and table substitution ("Cannot reify a constraint without propagator")
+- Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
+  the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
+  with a constant factor, `times` returns an affine view
+
+- Add `OnPostDecompositionConstraint`: a constraint replaced by an equivalent decomposition (clauses, other constraints)
+  when it is posted permanently before the resolution starts, and filtered by its propagators otherwise (reified,
+  posted temporarily or during the resolution). Unlike constraints decomposed when created, it is reifiable and has no effect
+  until it is posted. Adds `Constraint.isDecomposed()`
+- With LCG, `max` and `min` (`IntVar` and `BoolVar` variants) over Boolean arguments and target (Boolean variables, negations,
+  constants 0/1, integer variables of domain {0, 1}) are `OnPostDecompositionConstraint`s turned into clauses
+  (`target = or(vars)`, `target = and(vars)`) when posted. The `BoolVar` variants with more than two arguments were formerly
+  turned into clauses when created; they are now reifiable and have no effect until they are posted
+- `max(IntVar, IntVar[])` and `min(IntVar, IntVar[])` ignore the variables that cannot be the maximum (resp. minimum),
+  e.g., a variable whose upper bound is at most the lower bound of another one (`MinMaxPresolve`).
+  `max(String, IntVar[])` and `min(String, IntVar...)` do the same and give the result variable exact bounds;
+  when a single variable remains, it is returned instead of a new variable.
+  `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
+  and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
 
 - Add the scheduling constraints `alternative` and `span`, which link a (optional) task to a set of optional tasks (#1280). With LCG, they are decomposed into clauses, since their propagators do not explain their filtering.
 - Add the scheduling constraints `disjunctive` and `intersection` (#1280).
 - `Task` and `OptionalTask` are automatically posted when created (#1280).
+
+#### Parsers
+- FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
+- FlatZinc: fix `set_symdiff(a, b, c)`: it was posted as two partitions which forced `a` and `b` to be equal, so `c` was always empty and every other solution was lost
 
 ### Deprecated API (to be removed in next release):
 
@@ -20,8 +71,12 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
+
 #### Contributors to this release:
 - Arthur Godet <arth.godet@gmail.com> 
+- Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
+- Jean-Guillaume Fages <jg.fages@cosling.com>
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.4...v6.0.5
 

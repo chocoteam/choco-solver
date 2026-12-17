@@ -8,9 +8,13 @@ package org.chocosolver.solver.variables;
 
 import org.chocosolver.solver.ISelf;
 import org.chocosolver.solver.Model;
+import gnu.trove.set.hash.TIntHashSet;
 import org.chocosolver.solver.constraints.binary.element.ElementFactory;
+import org.chocosolver.solver.constraints.extension.TuplesFactory;
+import org.chocosolver.solver.constraints.presolve.MinMaxPresolve;
 import org.chocosolver.solver.exception.SolverException;
 import org.chocosolver.util.tools.MathUtils;
+import org.chocosolver.util.tools.VariableUtils;
 
 import java.util.Arrays;
 
@@ -89,6 +93,90 @@ public interface IResultVariableFactory extends ISelf<Model> {
 		}
 		IntVar result = ref().intVar(name, lb, ub);
 		ref().mod(x, y, result).post();
+		return result;
+	}
+
+	//*************************************************************************************
+	// TIMES
+	//*************************************************************************************
+
+	/**
+	 * Creates an integer variable equal to x * y.
+	 * <p>
+	 * When a factor is instantiated, returns an affine view of the other factor (<i>name</i> is then unused).
+	 * When the multiplication is turned into a table (table substitution enabled, small enumerated domains),
+	 * the variable is created over the values that x * y reaches, otherwise over the bounds of x * y.
+	 * With LCG, such a variable is enumerated over these values only, whatever the size of its bounds.
+	 * When x and y are the same variable, see {@link #square(String, IntVar)}.
+	 *
+	 * @param name name of the resulting variable
+	 * @param x    an integer variable
+	 * @param y    an integer variable
+	 * @return an integer variable equal to x * y
+	 */
+	default IntVar times(String name, IntVar x, IntVar y) {
+		if (x == y) {
+			return square(name, x);
+		} else if (y.isInstantiated()) {
+			return ref().mul(x, y.getValue());
+		} else if (x.isInstantiated()) {
+			return ref().mul(y, x.getValue());
+		}
+		IntVar result = null;
+		if (TuplesFactory.canBeTupled(x, y)) {
+			TIntHashSet values = new TIntHashSet();
+			for (int vx = x.getLB(); vx <= x.getUB() && values != null; vx = x.nextValue(vx)) {
+				for (int vy = y.getLB(); vy <= y.getUB(); vy = y.nextValue(vy)) {
+					long value = (long) vx * vy;
+					if ((int) value != value) {
+						values = null; // overflow: falls back to the bounds
+						break;
+					}
+					values.add((int) value);
+				}
+			}
+			result = values == null ? null : ref().intVar(name, values.toArray());
+		}
+		if (result == null) {
+			int[] bounds = VariableUtils.boundsForMultiplication(x, y);
+			result = ref().intVar(name, bounds[0], bounds[1]);
+		}
+		ref().times(x, y, result).post();
+		return result;
+	}
+
+	/**
+	 * Creates an integer variable equal to x * x.
+	 * <p>
+	 * When the square is turned into a table (LCG, table substitution enabled, small enumerated domain),
+	 * the variable is created over the squares of the values of x, otherwise over the bounds of x * x.
+	 * When x is instantiated, returns a constant (<i>name</i> is then unused).
+	 * With LCG, such a variable is enumerated over these values only, whatever the size of its bounds.
+	 *
+	 * @param name name of the resulting variable
+	 * @param x    an integer variable
+	 * @return an integer variable equal to x * x
+	 */
+	default IntVar square(String name, IntVar x) {
+		if (x.isInstantiated()) {
+			return ref().intVar(MathUtils.safeMultiply(x.getValue(), x.getValue()));
+		}
+		long lb = (long) x.getLB() * x.getLB();
+		long ub = (long) x.getUB() * x.getUB();
+		long max = Math.max(lb, ub);
+		long min = x.getLB() <= 0 && x.getUB() >= 0 ? 0 : Math.min(lb, ub);
+		IntVar result;
+		// only LCG turns the square into a table (pow), otherwise a propagator reasons on the bounds
+		if (max <= Integer.MAX_VALUE && ref().getSolver().isLCG() && TuplesFactory.canBeTupled(x)) {
+			TIntHashSet values = new TIntHashSet();
+			for (int v = x.getLB(); v <= x.getUB(); v = x.nextValue(v)) {
+				values.add(v * v);
+			}
+			result = ref().intVar(name, values.toArray());
+		} else {
+			result = ref().intVar(name, MathUtils.safeCast(min), MathUtils.safeCast(max));
+		}
+		ref().square(result, x).post();
 		return result;
 	}
 
@@ -192,7 +280,7 @@ public interface IResultVariableFactory extends ISelf<Model> {
 		}
 		IntVar result;
 		// large tables
-		if (n > 50 && index.hasEnumeratedDomain() && !ref().getSettings().isLCG()) {
+		if (n > 50 && index.hasEnumeratedDomain() && !ref().getSolver().isLCG()) {
 			// table reduction by merging same value cells
 			if (nbValues * 10 < n) {
 				result = index.getModel().intVar(name, table);
@@ -238,36 +326,46 @@ public interface IResultVariableFactory extends ISelf<Model> {
 	}
 
 	/**
-	 * Creates a variable equal to min(vars)
+	 * Creates a variable equal to min(vars).
+	 * The variables of <i>vars</i> that cannot be the minimum are ignored
+	 * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}): when a single one remains,
+	 * it is returned and <i>name</i> is not used.
 	 *
 	 * @param name name of the result variable
 	 * @param vars a set of integer variables
 	 * @return a variable equal to min(vars)
 	 */
 	default IntVar min(String name, IntVar... vars) {
-		int lb = Arrays.stream(vars).mapToInt(IntVar::getLB).min().getAsInt();
-		int ub = Arrays.stream(vars).mapToInt(IntVar::getUB).max().getAsInt();
-		IntVar result = ref().intVar(name, lb, ub);
-		if (!result.isInstantiated()) {
-			ref().min(result, vars).post();
+		IntVar[] kept = MinMaxPresolve.undominated(vars, false);
+		if (kept.length == 1) {
+			return kept[0];
 		}
+		int lb = Arrays.stream(kept).mapToInt(IntVar::getLB).min().getAsInt();
+		int ub = Arrays.stream(kept).mapToInt(IntVar::getUB).min().getAsInt();
+		IntVar result = ref().intVar(name, lb, ub);
+		ref().min(result, kept).post();
 		return result;
 	}
 
 	/**
-	 * Creates a variable equal to max(vars)
+	 * Creates a variable equal to max(vars).
+	 * The variables of <i>vars</i> that cannot be the maximum are ignored
+	 * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}): when a single one remains,
+	 * it is returned and <i>name</i> is not used.
 	 *
 	 * @param name name of the result variable
 	 * @param vars a set of integer variables
 	 * @return a variable equal to max(vars)
 	 */
 	default IntVar max(String name, IntVar[] vars) {
-		int lb = Arrays.stream(vars).mapToInt(IntVar::getLB).min().getAsInt();
-		int ub = Arrays.stream(vars).mapToInt(IntVar::getUB).max().getAsInt();
-		IntVar result = ref().intVar(name, lb, ub);
-		if (!result.isInstantiated()) {
-			ref().max(result, vars).post();
+		IntVar[] kept = MinMaxPresolve.undominated(vars, true);
+		if (kept.length == 1) {
+			return kept[0];
 		}
+		int lb = Arrays.stream(kept).mapToInt(IntVar::getLB).max().getAsInt();
+		int ub = Arrays.stream(kept).mapToInt(IntVar::getUB).max().getAsInt();
+		IntVar result = ref().intVar(name, lb, ub);
+		ref().max(result, kept).post();
 		return result;
 	}
 

@@ -645,8 +645,14 @@ public abstract class Propagator<V extends Variable> implements ICause, Identity
         }
     }
 
+    /**
+     * @return <i>true</i> if this propagator must explain its filtering (with a {@link Reason}),
+     * that is, if LCG is on and not paused. LCG is paused during the initial propagation,
+     * so this may return <i>false</i> even if {@link org.chocosolver.solver.Solver#isLCG()} returns <i>true</i>.
+     * @see org.chocosolver.solver.Solver#isLcgActive()
+     */
     public final boolean lcg() {
-        return getModel().getSolver().isLCG();
+        return getModel().getSolver().isLcgActive();
     }
 
     //***********************************************************************************

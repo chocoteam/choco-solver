@@ -1451,15 +1451,8 @@ public class XCSPParser implements XCallbacks2 {
     }
 
     private IntVar extremum(IntVar[] vars, boolean isMax) {
-        int lb = Arrays.stream(vars).mapToInt(IntVar::getLB).min().getAsInt();
-        int ub = Arrays.stream(vars).mapToInt(IntVar::getUB).max().getAsInt();
-        IntVar ext = model.intVar(lb, ub);
-        if (isMax) {
-            model.max(ext, vars).post();
-        } else {
-            model.min(ext, vars).post();
-        }
-        return ext;
+        String name = model.generateName(isMax ? "MAX_" : "MIN_");
+        return isMax ? model.max(name, vars) : model.min(name, vars);
     }
 
     private void buildArgmin(IntVar[] vars, Types.TypeRank rank, Condition condition) {
@@ -2224,17 +2217,11 @@ public class XCSPParser implements XCallbacks2 {
     }
 
     private IntVar optMin(IntVar[] vars) {
-        int[] bounds = VariableUtils.boundsForMinimum(vars);
-        IntVar res = model.intVar("MIN", bounds[0], bounds[1]);
-        model.min(res, vars).post();
-        return res;
+        return model.min("MIN", vars);
     }
 
     private IntVar optMax(IntVar[] vars) {
-        int[] bounds = VariableUtils.boundsForMaximum(vars);
-        IntVar res = model.intVar("MAX", bounds[0], bounds[1]);
-        model.max(res, vars).post();
-        return res;
+        return model.max("MAX", vars);
     }
 
     private IntVar optNValues(IntVar[] vars) {

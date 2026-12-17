@@ -290,6 +290,14 @@ public class Constraint {
     }
 
     /**
+     * @return <i>true</i> if this constraint has been replaced by an equivalent decomposition when posted:
+     * its propagators are then neither linked to their variables nor propagated (see {@link OnPostDecompositionConstraint})
+     */
+    public boolean isDecomposed() {
+        return false;
+    }
+
+    /**
      * When a constraint has been declared but neither posted or reified,
      * a call to {@code ignore()} ensures this constraint will be ignored
      * when declared constraints are checked.
