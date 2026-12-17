@@ -15,6 +15,10 @@ import org.chocosolver.solver.variables.events.IntEventType;
 import org.chocosolver.solver.variables.events.PropagatorEventType;
 import org.chocosolver.util.ESat;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 /**
  * A sweep-based algorithm for Increasing propagator
  * <br/>
@@ -26,10 +30,16 @@ import org.chocosolver.util.ESat;
 public class PropIncreasing extends Propagator<IntVar> {
     private final int strict;
     private int left, right;
+    // true if a variable occurs more than once: the propagator is not called again for its own modifications,
+    // so the filtering is repeated up to its fixpoint
+    private final boolean repeated;
 
     public PropIncreasing(IntVar[] vars, int strict) {
         super(vars, PropagatorPriority.LINEAR, true);
         this.strict = strict;
+        Set<IntVar> distinct = Collections.newSetFromMap(new IdentityHashMap<>());
+        Collections.addAll(distinct, vars);
+        this.repeated = distinct.size() < vars.length;
     }
 
     @Override
@@ -39,6 +49,26 @@ public class PropIncreasing extends Propagator<IntVar> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
+        if (repeated) {
+            // a variable at positions i < j implies x + (j - i) * strict <= x
+            if (strict > 0) {
+                fails();
+            }
+            // otherwise, there is no positive cycle and the bounds reach their fixpoint
+            boolean changed;
+            do {
+                changed = false;
+                for (int i = 0; i < vars.length - 1; i++) {
+                    changed |= vars[i + 1].updateLowerBound(vars[i].getLB() + strict, this);
+                }
+                for (int j = vars.length - 1; j > 0; j--) {
+                    changed |= vars[j - 1].updateUpperBound(vars[j].getUB() - strict, this);
+                }
+            } while (changed);
+            left = vars.length - 1;
+            right = 0;
+            return;
+        }
         if (PropagatorEventType.isFullPropagation(evtmask)) {
             for (int i = 0; i < vars.length - 1; i++) {
                 vars[i + 1].updateLowerBound(vars[i].getLB() + strict, this);
