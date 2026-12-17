@@ -1886,7 +1886,7 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         } else {
             // with LCG, PropElementV_fast explains with equality literals of the index,
             // which bounded variables do not provide
-            index = LcgDomains.enumeratedCopies(ref(), new IntVar[]{index})[0];
+            index = VariableUtils.enumeratedCopies(ref(), new IntVar[]{index})[0];
             // uses two propagator to perform a fix point
             return new Constraint(
                     ConstraintsName.ELEMENT,
@@ -2066,8 +2066,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         if (vars1.length != vars2.length)
             throw new SolverException(Arrays.toString(vars1) + " and " + Arrays.toString(vars2) + " should have same size");
         // with LCG, PropInverseChannelBC explains with equality literals, which bounded variables do not provide
-        vars1 = LcgDomains.enumeratedCopies(ref(), vars1);
-        vars2 = LcgDomains.enumeratedCopies(ref(), vars2);
+        vars1 = VariableUtils.enumeratedCopies(ref(), vars1);
+        vars2 = VariableUtils.enumeratedCopies(ref(), vars2);
         boolean allEnum = true;
         for (int i = 0; i < vars1.length && allEnum; i++) {
             if (!(vars1[i].hasEnumeratedDomain() && vars2[i].hasEnumeratedDomain())) {
@@ -2101,7 +2101,7 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      */
     default Constraint intValuePrecedeChain(IntVar[] X, int S, int T) {
         // with LCG, the propagator explains with equality literals, which bounded variables do not provide
-        X = LcgDomains.enumeratedCopies(ref(), X);
+        X = VariableUtils.enumeratedCopies(ref(), X);
         return new Constraint(ConstraintsName.INT_VALUE_PRECEDE, new PropIntValuePrecedeChain(X, S, T));
     }
 
@@ -2117,7 +2117,7 @@ public interface IIntConstraintFactory extends ISelf<Model> {
     default Constraint intValuePrecedeChain(IntVar[] X, int[] V) {
         if (V.length > 1) {
             // with LCG, the propagator explains with equality literals, which bounded variables do not provide
-            X = LcgDomains.enumeratedCopies(ref(), X);
+            X = VariableUtils.enumeratedCopies(ref(), X);
             TIntHashSet values = new TIntHashSet();
             PropIntValuePrecedeChain[] ps = new PropIntValuePrecedeChain[V.length - 1];
             values.add(V[0]);

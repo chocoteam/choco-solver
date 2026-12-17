@@ -207,7 +207,7 @@ or pass the task to a constraint that includes its non-passive propagators (`cum
 Enumerated variables are wrapped in `IntVarEagerLit`, which supports them.
 
 **How.** Either write reasons with bound literals only, or, in the factory, channel an enumerated copy when
-`isLCG() && !x.hasEnumeratedDomain()` (see `boolsIntChanneling`, or `LcgDomains.enumeratedCopies` as in `table`,
+`isLCG() && !x.hasEnumeratedDomain()` (see `boolsIntChanneling`, or `VariableUtils.enumeratedCopies` as in `table`,
 `element`, `inverseChanneling`; the copy follows rule 1.2, option 2).
 Note that an affine view `a.x + b` (`|a| > 1`) over a bounded `x` reports a bounded domain (rule 2.1):
 its literals are those of `x`.
