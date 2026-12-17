@@ -10,6 +10,7 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import org.chocosolver.memory.IEnvironment;
 import org.chocosolver.sat.MiniSat;
 import org.chocosolver.solver.constraints.Constraint;
+import org.chocosolver.solver.constraints.OnPostDecompositionConstraint;
 import org.chocosolver.solver.constraints.Propagator;
 import org.chocosolver.solver.constraints.nary.cnf.SatConstraint;
 import org.chocosolver.solver.constraints.real.IbexHandler;
@@ -977,18 +978,28 @@ public class Model implements IModel {
         }
         // specific behavior for dynamic addition and/or reified constraints
         for (Constraint c : cs) {
-            for (Propagator<?> p : c.getPropagators()) {
-                if (p.isPassive()) {
-                    throw new SolverException("Try to add a constraint with a passive propagator");
+            c.checkNewStatus(Constraint.Status.POSTED);
+            if (!dynAdd && permanent && c instanceof OnPostDecompositionConstraint d) {
+                // replaced by its decomposition: its propagators are neither linked to their variables nor propagated
+                d.decompose();
+            } else {
+                for (Propagator<?> p : c.getPropagators()) {
+                    if (p.isPassive()) {
+                        throw new SolverException("Try to add a constraint with a passive propagator");
+                    }
+                    p.getConstraint().checkNewStatus(Constraint.Status.POSTED);
+                    p.linkVariables();
+                    p.onPost(dynAdd, p.isReified());
                 }
-                p.getConstraint().checkNewStatus(Constraint.Status.POSTED);
-                p.linkVariables();
-                p.onPost(dynAdd, p.isReified());
-            }
-            if (dynAdd) {
-                engine.dynamicAddition(permanent, c.getPropagators());
+                if (dynAdd) {
+                    engine.dynamicAddition(permanent, c.getPropagators());
+                }
             }
             c.declareAs(Constraint.Status.POSTED, cIdx);
+            if (cIdx >= cstrs.length) {
+                // a decomposition may have posted constraints
+                cstrs = Arrays.copyOf(cstrs, cstrs.length * 3 / 2 + 1);
+            }
             cstrs[cIdx++] = c;
         }
     }
@@ -1032,6 +1043,9 @@ public class Model implements IModel {
                 // 1. look for the constraint c
                 if (c.getStatus() != Constraint.Status.POSTED) {
                     throw new SolverException("The constraint " + c + " was not posted to the model and cannot be unposted");
+                }
+                if (c.isDecomposed()) {
+                    throw new SolverException("The constraint " + c + " has been replaced by a decomposition when posted and cannot be unposted");
                 }
                 int idx = c.getCidxInModel();
                 c.declareAs(Constraint.Status.FREE, -1);

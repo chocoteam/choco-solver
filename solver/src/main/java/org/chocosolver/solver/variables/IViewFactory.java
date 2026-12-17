@@ -235,7 +235,7 @@ public interface IViewFactory extends ISelf<Model> {
                     return bvar;
                 }
             }
-            if (ref().getSettings().enableViews()) {
+            if (eqViewAllowed(var)) {
                 int p = checkDeclaredView(var, v, BoolEqView.class, ref().getSettings().checkDeclaredViews());
                 if (p >= 0) {
                     return var.getView(p).asBoolVar();
@@ -319,7 +319,7 @@ public interface IViewFactory extends ISelf<Model> {
         } else if (!var.contains(v)) {
             return ref().boolVar(true);
         } else {
-            if (ref().getSettings().enableViews()) {
+            if (eqViewAllowed(var)) {
                 int p = checkDeclaredView(var, v, BoolEqView.class, ref().getSettings().checkDeclaredViews());
                 if (p >= 0) {
                     return var.getView(p).asBoolVar().not();
@@ -332,6 +332,29 @@ public interface IViewFactory extends ISelf<Model> {
                 return b;
             }
         }
+    }
+
+    /**
+     * A {@link BoolEqView} relies on the equality literals of its variable with LCG,
+     * which a bounded variable does not provide (see {@link org.chocosolver.solver.variables.impl.IntVarLazyLit}):
+     * a reified constraint is used instead.
+     *
+     * @param var an integer variable
+     * @return <i>true</i> if <code>var = v</code> can be represented by a view
+     */
+    private boolean eqViewAllowed(IntVar var) {
+        if (!ref().getSettings().enableViews()) {
+            return false;
+        }
+        if (!ref().getSolver().isLCG()) {
+            return true;
+        }
+        // an affine view may claim an enumerated domain (a > 1) while getting its literals from a bounded variable
+        IntVar root = var;
+        while (root instanceof org.chocosolver.solver.variables.view.IntView) {
+            root = ((org.chocosolver.solver.variables.view.IntView<?>) root).getVariable();
+        }
+        return var.hasEnumeratedDomain() && root.hasEnumeratedDomain();
     }
 
     /**

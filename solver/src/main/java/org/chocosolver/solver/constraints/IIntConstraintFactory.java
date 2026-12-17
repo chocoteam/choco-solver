@@ -49,6 +49,7 @@ import org.chocosolver.solver.constraints.nary.lex.PropIncreasing;
 import org.chocosolver.solver.constraints.nary.lex.PropLex;
 import org.chocosolver.solver.constraints.nary.lex.PropLexChain;
 import org.chocosolver.solver.constraints.nary.min_max.*;
+import org.chocosolver.solver.constraints.presolve.MinMaxPresolve;
 import org.chocosolver.solver.constraints.nary.nvalue.*;
 import org.chocosolver.solver.constraints.nary.nvalue.amnv.graph.Gci;
 import org.chocosolver.solver.constraints.nary.nvalue.amnv.mis.MDRk;
@@ -72,6 +73,7 @@ import org.chocosolver.util.iterators.DisposableRangeIterator;
 import org.chocosolver.util.objects.graphs.MultivaluedDecisionDiagram;
 import org.chocosolver.util.objects.setDataStructures.iterable.IntIterableRangeSet;
 import org.chocosolver.util.tools.ArrayUtils;
+import org.chocosolver.util.tools.MathUtils;
 import org.chocosolver.util.tools.VariableUtils;
 
 import java.util.ArrayList;
@@ -768,7 +770,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         }
         if (ref().getSolver().isLCG()) {
             if (TuplesFactory.canBeTupledWithResult(result, base)) {
-                return table(new IntVar[]{result, base}, TuplesFactory.square(result, base));
+                return table(new IntVar[]{result, base}, TuplesFactory.generateTuplesWithResult(result,
+                        values -> MathUtils.pow(values[0], exponent), base));
             } else {
                 throw new SolverException("Power constraint is not supported in LCG mode");
             }
@@ -988,24 +991,32 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * Creates a maximum constraint : max = max(var1, var2)
      * (Bound Consistency)
      *
+     * <p>
+     * Same as {@link #max(IntVar, IntVar[])} with two variables.
+     * </p>
+     *
      * @param max  a variable
      * @param var1 a variable
      * @param var2 a variable
      */
     default Constraint max(IntVar max, IntVar var1, IntVar var2) {
-        return new Constraint(ConstraintsName.MAX, new PropMaxBC(max, var1, var2));
+        return max(max, new IntVar[]{var1, var2});
     }
 
     /**
      * Creates a minimum constraint:  min = min(var1, var2)
      * (Bound Consistency)
      *
+     * <p>
+     * Same as {@link #min(IntVar, IntVar[])} with two variables.
+     * </p>
+     *
      * @param min  a variable
      * @param var1 a variable
      * @param var2 a variable
      */
     default Constraint min(IntVar min, IntVar var1, IntVar var2) {
-        return new Constraint(ConstraintsName.MIN, new PropMinBC(min, var1, var2));
+        return min(min, new IntVar[]{var1, var2});
     }
 
     /**
@@ -1882,6 +1893,9 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         if (Stream.of(table).allMatch(Variable::isAConstant)) {
             return element(value, Stream.of(table).mapToInt(IntVar::getValue).toArray(), index, offset);
         } else {
+            // with LCG, PropElementV_fast explains with equality literals of the index,
+            // which bounded variables do not provide
+            index = VariableUtils.enumeratedCopies(ref(), new IntVar[]{index})[0];
             // uses two propagator to perform a fix point
             return new Constraint(
                     ConstraintsName.ELEMENT,
@@ -2060,6 +2074,9 @@ public interface IIntConstraintFactory extends ISelf<Model> {
     default Constraint inverseChanneling(IntVar[] vars1, IntVar[] vars2, int offset1, int offset2, boolean ac) {
         if (vars1.length != vars2.length)
             throw new SolverException(Arrays.toString(vars1) + " and " + Arrays.toString(vars2) + " should have same size");
+        // with LCG, PropInverseChannelBC explains with equality literals, which bounded variables do not provide
+        vars1 = VariableUtils.enumeratedCopies(ref(), vars1);
+        vars2 = VariableUtils.enumeratedCopies(ref(), vars2);
         boolean allEnum = true;
         for (int i = 0; i < vars1.length && allEnum; i++) {
             if (!(vars1[i].hasEnumeratedDomain() && vars2[i].hasEnumeratedDomain())) {
@@ -2092,6 +2109,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * @param T another value
      */
     default Constraint intValuePrecedeChain(IntVar[] X, int S, int T) {
+        // with LCG, the propagator explains with equality literals, which bounded variables do not provide
+        X = VariableUtils.enumeratedCopies(ref(), X);
         return new Constraint(ConstraintsName.INT_VALUE_PRECEDE, new PropIntValuePrecedeChain(X, S, T));
     }
 
@@ -2106,6 +2125,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      */
     default Constraint intValuePrecedeChain(IntVar[] X, int[] V) {
         if (V.length > 1) {
+            // with LCG, the propagator explains with equality literals, which bounded variables do not provide
+            X = VariableUtils.enumeratedCopies(ref(), X);
             TIntHashSet values = new TIntHashSet();
             PropIntValuePrecedeChain[] ps = new PropIntValuePrecedeChain[V.length - 1];
             values.add(V[0]);
@@ -2386,16 +2407,31 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * Creates a maximum constraint.
      * max is the maximum value of the collection of domain variables vars
      *
+     * <p>
+     * The variables of <i>vars</i> that cannot be the maximum are removed
+     * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}).
+     * With LCG, when <i>max</i> and the remaining variables have a domain included in {0, 1},
+     * the relation is turned into clauses when the constraint is posted
+     * (see {@link MinMaxPresolve#booleanConstraint(Model, IntVar, IntVar[], boolean)}).
+     * </p>
+     *
      * @param max  a variable
      * @param vars a vector of variables, of size > 0
      */
     default Constraint max(IntVar max, IntVar[] vars) {
-        if (vars.length == 1) {
-            return max.eq(vars[0]).decompose();
-        } else if (vars.length == 2) {
-            return max(max, vars[0], vars[1]);
+        IntVar[] kept = MinMaxPresolve.undominated(vars, true);
+        // addClausesBool*ArrayEqVar posts a min/max constraint without SAT solver:
+        // this factory turns boolean min/max into clauses only with LCG (or enableSAT), never otherwise
+        if (ref().getSolver().isLCG() && MinMaxPresolve.isBinary(max)
+                && Arrays.stream(kept).allMatch(MinMaxPresolve::isBinary)) {
+            return MinMaxPresolve.booleanConstraint(ref(), max, kept, true);
+        }
+        if (kept.length == 1) {
+            return arithm(max, "=", kept[0]);
+        } else if (kept.length == 2) {
+            return new Constraint(ConstraintsName.MAX, new PropMaxBC(max, kept[0], kept[1]));
         } else {
-            return new Constraint(ConstraintsName.MAX, new PropMax(vars, max));
+            return new Constraint(ConstraintsName.MAX, new PropMax(kept, max));
         }
     }
 
@@ -2403,21 +2439,32 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * Creates a maximum constraint.
      * max is the maximum value of the collection of boolean variables vars
      *
+     * <p>
+     * The variables of <i>vars</i> that cannot be the maximum are removed
+     * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}).
+     * With LCG, same as {@link #max(IntVar, IntVar[])}.
+     * </p>
+     *
      * @param max  a boolean variable
      * @param vars a vector of boolean variables, of size > 0
      */
     default Constraint max(BoolVar max, BoolVar[] vars) {
-        if (vars.length == 1) {
-            return max.eq(vars[0]).decompose();
-        } else if (vars.length == 2) {
-            return max(max, vars[0], vars[1]);
-        } else {
-            if (ref().getSolver().isLCG() || ref().getSettings().enableSAT()) {
-                ref().addClausesBoolOrArrayEqVar(vars, max);
-                return ref().voidConstraint();
-            }
-            return new Constraint(ConstraintsName.MAX, new PropBoolMax(vars, max));
+        if (ref().getSolver().isLCG()) {
+            // the IntVar variant
+            return max((IntVar) max, vars);
         }
+        IntVar[] kept = MinMaxPresolve.undominated(vars, true);
+        if (kept.length == 1) {
+            return arithm(max, "=", kept[0]);
+        } else if (kept.length == 2) {
+            return max(max, new IntVar[]{kept[0], kept[1]});
+        }
+        BoolVar[] bools = Arrays.copyOf(kept, kept.length, BoolVar[].class);
+        if (ref().getSettings().enableSAT()) {
+            ref().addClausesBoolOrArrayEqVar(bools, max);
+            return ref().voidConstraint();
+        }
+        return new Constraint(ConstraintsName.MAX, new PropBoolMax(bools, max));
     }
 
     /**
@@ -2438,16 +2485,31 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * Creates a minimum constraint.
      * min is the minimum value of the collection of domain variables vars
      *
+     * <p>
+     * The variables of <i>vars</i> that cannot be the minimum are removed
+     * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}).
+     * With LCG, when <i>min</i> and the remaining variables have a domain included in {0, 1},
+     * the relation is turned into clauses when the constraint is posted
+     * (see {@link MinMaxPresolve#booleanConstraint(Model, IntVar, IntVar[], boolean)}).
+     * </p>
+     *
      * @param min  a variable
      * @param vars a vector of variables, of size > 0
      */
     default Constraint min(IntVar min, IntVar[] vars) {
-        if (vars.length == 1) {
-            return min.eq(vars[0]).decompose();
-        } else if (vars.length == 2) {
-            return min(min, vars[0], vars[1]);
+        IntVar[] kept = MinMaxPresolve.undominated(vars, false);
+        // addClausesBool*ArrayEqVar posts a min/max constraint without SAT solver:
+        // this factory turns boolean min/max into clauses only with LCG (or enableSAT), never otherwise
+        if (ref().getSolver().isLCG() && MinMaxPresolve.isBinary(min)
+                && Arrays.stream(kept).allMatch(MinMaxPresolve::isBinary)) {
+            return MinMaxPresolve.booleanConstraint(ref(), min, kept, false);
+        }
+        if (kept.length == 1) {
+            return arithm(min, "=", kept[0]);
+        } else if (kept.length == 2) {
+            return new Constraint(ConstraintsName.MIN, new PropMinBC(min, kept[0], kept[1]));
         } else {
-            return new Constraint(ConstraintsName.MIN, new PropMin(vars, min));
+            return new Constraint(ConstraintsName.MIN, new PropMin(kept, min));
         }
     }
 
@@ -2455,21 +2517,32 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * Creates a minimum constraint.
      * min is the minimum value of the collection of boolean variables vars
      *
+     * <p>
+     * The variables of <i>vars</i> that cannot be the minimum are removed
+     * (see {@link MinMaxPresolve#undominated(IntVar[], boolean)}).
+     * With LCG, same as {@link #min(IntVar, IntVar[])}.
+     * </p>
+     *
      * @param min  a boolean variable
      * @param vars a vector of boolean variables, of size > 0
      */
     default Constraint min(BoolVar min, BoolVar[] vars) {
-        if (vars.length == 1) {
-            return min.eq(vars[0]).decompose();
-        } else if (vars.length == 2) {
-            return min(min, vars[0], vars[1]);
-        } else {
-            if (ref().getSolver().isLCG() || ref().getSettings().enableSAT()) {
-                ref().addClausesBoolAndArrayEqVar(vars, min);
-                return ref().voidConstraint();
-            }
-            return new Constraint(ConstraintsName.MIN, new PropBoolMin(vars, min));
+        if (ref().getSolver().isLCG()) {
+            // the IntVar variant
+            return min((IntVar) min, vars);
         }
+        IntVar[] kept = MinMaxPresolve.undominated(vars, false);
+        if (kept.length == 1) {
+            return arithm(min, "=", kept[0]);
+        } else if (kept.length == 2) {
+            return min(min, new IntVar[]{kept[0], kept[1]});
+        }
+        BoolVar[] bools = Arrays.copyOf(kept, kept.length, BoolVar[].class);
+        if (ref().getSettings().enableSAT()) {
+            ref().addClausesBoolAndArrayEqVar(bools, min);
+            return ref().voidConstraint();
+        }
+        return new Constraint(ConstraintsName.MIN, new PropBoolMin(bools, min));
     }
 
     /**

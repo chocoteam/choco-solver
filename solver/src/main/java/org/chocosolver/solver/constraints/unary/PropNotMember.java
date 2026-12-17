@@ -67,7 +67,7 @@ public class PropNotMember extends Propagator<IntVar> implements UpdatablePropag
         }else{
             rem = var.removeValues(fset, prop, Reason.undef());
         }
-        return rem && (var.hasEnumeratedDomain() || IntIterableSetUtils.notIncludedIn(var, fset));
+        return rem && (var.hasEnumeratedDomain() || !fset.intersect(var));
     }
 
     @Override
