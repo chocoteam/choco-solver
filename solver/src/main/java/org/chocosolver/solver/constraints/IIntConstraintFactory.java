@@ -72,6 +72,7 @@ import org.chocosolver.util.iterators.DisposableRangeIterator;
 import org.chocosolver.util.objects.graphs.MultivaluedDecisionDiagram;
 import org.chocosolver.util.objects.setDataStructures.iterable.IntIterableRangeSet;
 import org.chocosolver.util.tools.ArrayUtils;
+import org.chocosolver.util.tools.MathUtils;
 import org.chocosolver.util.tools.VariableUtils;
 
 import java.util.ArrayList;
@@ -768,7 +769,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         }
         if (ref().getSolver().isLCG()) {
             if (TuplesFactory.canBeTupledWithResult(result, base)) {
-                return table(new IntVar[]{result, base}, TuplesFactory.square(result, base));
+                return table(new IntVar[]{result, base}, TuplesFactory.generateTuplesWithResult(result,
+                        values -> MathUtils.pow(values[0], exponent), base));
             } else {
                 throw new SolverException("Power constraint is not supported in LCG mode");
             }
@@ -1882,6 +1884,9 @@ public interface IIntConstraintFactory extends ISelf<Model> {
         if (Stream.of(table).allMatch(Variable::isAConstant)) {
             return element(value, Stream.of(table).mapToInt(IntVar::getValue).toArray(), index, offset);
         } else {
+            // with LCG, PropElementV_fast explains with equality literals of the index,
+            // which bounded variables do not provide
+            index = VariableUtils.enumeratedCopies(ref(), new IntVar[]{index})[0];
             // uses two propagator to perform a fix point
             return new Constraint(
                     ConstraintsName.ELEMENT,
@@ -2060,6 +2065,9 @@ public interface IIntConstraintFactory extends ISelf<Model> {
     default Constraint inverseChanneling(IntVar[] vars1, IntVar[] vars2, int offset1, int offset2, boolean ac) {
         if (vars1.length != vars2.length)
             throw new SolverException(Arrays.toString(vars1) + " and " + Arrays.toString(vars2) + " should have same size");
+        // with LCG, PropInverseChannelBC explains with equality literals, which bounded variables do not provide
+        vars1 = VariableUtils.enumeratedCopies(ref(), vars1);
+        vars2 = VariableUtils.enumeratedCopies(ref(), vars2);
         boolean allEnum = true;
         for (int i = 0; i < vars1.length && allEnum; i++) {
             if (!(vars1[i].hasEnumeratedDomain() && vars2[i].hasEnumeratedDomain())) {
@@ -2092,6 +2100,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      * @param T another value
      */
     default Constraint intValuePrecedeChain(IntVar[] X, int S, int T) {
+        // with LCG, the propagator explains with equality literals, which bounded variables do not provide
+        X = VariableUtils.enumeratedCopies(ref(), X);
         return new Constraint(ConstraintsName.INT_VALUE_PRECEDE, new PropIntValuePrecedeChain(X, S, T));
     }
 
@@ -2106,6 +2116,8 @@ public interface IIntConstraintFactory extends ISelf<Model> {
      */
     default Constraint intValuePrecedeChain(IntVar[] X, int[] V) {
         if (V.length > 1) {
+            // with LCG, the propagator explains with equality literals, which bounded variables do not provide
+            X = VariableUtils.enumeratedCopies(ref(), X);
             TIntHashSet values = new TIntHashSet();
             PropIntValuePrecedeChain[] ps = new PropIntValuePrecedeChain[V.length - 1];
             values.add(V[0]);

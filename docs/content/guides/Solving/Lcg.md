@@ -31,6 +31,14 @@ takes 7,235 nodes without LCG and 3,369 with it. On the project scheduling probl
 
 In the statistics, the `Backjumps` counter shows the jumps of more than one level that the clauses allow.
 
+## Domains of integer variables
+
+With LCG, an enumerated domain creates about two literals per value as soon as the variable is created, whereas a
+bounded domain creates its literals only when they are needed. So, with LCG, `intVar(name, lb, ub)` creates a
+**bounded** domain from 1,000 values (65,536 without LCG). A bounded domain only reasons on its bounds: removing a value
+inside the domain has no effect. To keep an enumerated domain, create it explicitly with `intVar(name, lb, ub, false)`,
+or change the threshold with `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)`.
+
 ## Common pitfalls
 
 {{% alert title="Pitfalls" color="warning" %}}

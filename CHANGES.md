@@ -11,6 +11,28 @@ NEXT MILESTONE
 - LCG: explanations are no longer computed where they are useless: during the initial propagation, and during the look-ahead of `IntDomainBest` (each value is tried, then the deductions are undone).
   Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
   LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
+- `ifThen(BoolVar, Constraint)` (and so `ifThen(Constraint, Constraint)` and `ifThenElse`) half-reifies the constraint with `Constraint.impliedBy` instead of fully reifying it:
+  no boolean variable is created and the opposite of the constraint is no longer propagated (same filtering, fewer variables and propagators).
+  A constraint already reified is still linked to its boolean, and `ifThen` no longer fails when such a constraint is given with an instantiated `ifVar`
+- LCG: constraints whose clauses or explanations use equality literals accept bounded integer variables, which provide none
+  (`UnsupportedOperationException: IntVarLazyLit does not support this type of literal`): `table` and `element` (turned into clauses),
+  `element` over variables, `inverseChanneling` and `intValuePrecedeChain` channel an enumerated copy of the bounded variables
+  (for `table` and `element`, restricted to the values of the tuples);
+  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals (#1286)
+- An affine view `a.x + b` (`|a| > 1`, e.g. `model.mul(x, 2)`) over a bounded variable no longer claims an enumerated domain, with or without LCG:
+  a value between the bounds of the view could not be removed (`removeValue` ignored it), and propagators that relied on the removal
+  could accept a wrong solution (e.g. `notMember(model.intView(2, x, 1), new int[]{1, 5})` accepted 5).
+  `notMember` over a bounded variable with holes (such a view) no longer becomes passive while a forbidden value remains
+- LCG: `intVar(name, lb, ub)` (and the arrays and matrices built the same way) creates a bounded domain from 1,000 values, instead of 65,536:
+  an enumerated domain creates about two SAT literals per value as soon as it is created, a bounded one creates its literals lazily.
+  Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
+  (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
+  Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
+- LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
+  no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
+- Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
+  the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
+  with a constant factor, `times` returns an affine view
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
