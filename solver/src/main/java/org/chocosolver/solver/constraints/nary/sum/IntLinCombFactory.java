@@ -102,27 +102,6 @@ public class IntLinCombFactory {
      */
     private static Constraint reduce(Model model, IntVar[] VARS, int[] COEFFS, Operator OPERATOR, IntVar SCALAR,
                                      int CST, int minCardForDecomposition) {
-        // 0. normalize data
-        if (VARS.length > minCardForDecomposition) {
-            int k = VARS.length;
-            int d1 = (int) Math.sqrt(k);
-            int d2 = k / d1 + (k % d1 == 0?0:1);
-            IntVar[] intermVar = new IntVar[d1];
-            IntVar[] copyV;
-            int[] copyC;
-            int[] bounds;
-            for (int i = 0, z = 0; i < k; i += d2, z++) {
-                int size = Math.min(i + d2, k);
-                copyV = Arrays.copyOfRange(VARS, i, size);
-                copyC = Arrays.copyOfRange(COEFFS, i, size);
-                bounds = VariableUtils.boundsForScalar(copyV, copyC);
-                intermVar[z] = model.intVar(bounds[0], bounds[1]);
-                model.scalar(copyV, copyC, "=", intermVar[z]).post();
-            }
-            return SCALAR == null
-                    ? model.sum(intermVar, OPERATOR.toString(), CST)
-                    : model.sum(intermVar, OPERATOR.toString(), SCALAR);
-        }
         IntVar[] NVARS;
         int[] NCOEFFS;
         long RESULT = 0;
@@ -221,6 +200,61 @@ public class IntLinCombFactory {
         if (k < NVARS.length) {
             NVARS = Arrays.copyOf(NVARS, k, IntVar[].class);
             NCOEFFS = Arrays.copyOf(NCOEFFS, k);
+        }
+        // 3. divide the coefficients by their gcd (e.g., 2.x + 2.y <= 31 is x + y <= 15)
+        int gcd = gcd(NCOEFFS);
+        if (gcd > 1) {
+            switch (OPERATOR) {
+                case LT:
+                    OPERATOR = Operator.LE;
+                    RESULT--;
+                    // fall through
+                case LE:
+                    RESULT = Math.floorDiv(RESULT, gcd);
+                    break;
+                case GT:
+                    OPERATOR = Operator.GE;
+                    RESULT++;
+                    // fall through
+                case GE:
+                    RESULT = -Math.floorDiv(-RESULT, gcd);
+                    break;
+                case EQ:
+                    if (RESULT % gcd != 0) {
+                        return model.falseConstraint();
+                    }
+                    RESULT /= gcd;
+                    break;
+                case NQ:
+                    if (RESULT % gcd != 0) {
+                        return model.trueConstraint();
+                    }
+                    RESULT /= gcd;
+                    break;
+                default:
+                    throw new SolverException("Unexpected operator " + OPERATOR
+                            + " (should be in {\"=\", \"!=\", \">\",\"<\",\">=\",\"<=\"})");
+            }
+            slb = 0;
+            sub = 0;
+            nones = 0;
+            nmones = 0;
+            for (int i = 0; i < k; i++) {
+                NCOEFFS[i] /= gcd;
+                if (NCOEFFS[i] > 0) {
+                    slb += (long) NVARS[i].getLB() * NCOEFFS[i];
+                    sub += (long) NVARS[i].getUB() * NCOEFFS[i];
+                } else {
+                    slb += (long) NVARS[i].getUB() * NCOEFFS[i];
+                    sub += (long) NVARS[i].getLB() * NCOEFFS[i];
+                }
+                if (NCOEFFS[i] == 1) nones++;
+                if (NCOEFFS[i] == -1) nmones++;
+            }
+        }
+        // 4. decompose a large sum into partial sums, on the reduced and normalized coefficients
+        if (k > minCardForDecomposition && RESULT >= Integer.MIN_VALUE && RESULT <= Integer.MAX_VALUE) {
+            return decompose(model, NVARS, NCOEFFS, OPERATOR, (int) RESULT, minCardForDecomposition);
         }
         // and move the variable with the largest domain at the end, it helps when considering extension representation
         if (ldom > 2 && lidx < k - 1) {
@@ -387,7 +421,10 @@ public class IntLinCombFactory {
                 return s.times(VARS[0], COEFFS[0], VARS[1]);
             }
         }
+        // With LCG, PropScalar is explained, while a table is turned into about (#tuples x arity) clauses when posted,
+        // and can no longer be reified: keep the propagator
         if (Operator.EQ == OPERATOR
+                && !s.getSolver().isLCG()
                 && VariableUtils.allEnumerated(VARS)
                 && TuplesFactory.canBeTupled(Arrays.copyOf(VARS, VARS.length - 1))) {
             return s.table(VARS, TuplesFactory.scalar(Arrays.copyOf(VARS, VARS.length - 1), Arrays.copyOf(COEFFS, COEFFS.length - 1),
@@ -447,6 +484,68 @@ public class IntLinCombFactory {
             RESULT--;
         }
         return new SumConstraint(new PropScalarWithLong(tmpV, tmpC, b, OPERATOR, RESULT));
+    }
+
+    /**
+     * Decompose sum(coeffs[i] * vars[i]) op result into partial sums y_j, each one divided by the gcd g_j of its
+     * coefficients, and sum(g_j * y_j) op result.
+     * Variables are grouped by coefficient first: a partial sum over a single coefficient is a sum (coefficients 1).
+     * Partial sums are not decomposed again; the outer constraint has fewer terms than the input one.
+     */
+    private static Constraint decompose(Model model, IntVar[] vars, int[] coeffs, Operator op, int result,
+                                        int minCardForDecomposition) {
+        int k = vars.length;
+        Integer[] order = new Integer[k];
+        for (int i = 0; i < k; i++) {
+            order[i] = i;
+        }
+        Arrays.sort(order, (i, j) -> Integer.compare(coeffs[i], coeffs[j]));
+        int d1 = (int) Math.sqrt(k);
+        int d2 = k / d1 + (k % d1 == 0 ? 0 : 1);
+        IntVar[] outerV = new IntVar[d1 + 1];
+        int[] outerC = new int[d1 + 1];
+        int z = 0;
+        for (int i = 0; i < k; i += d2, z++) {
+            int size = Math.min(i + d2, k) - i;
+            IntVar[] copyV = new IntVar[size];
+            int[] copyC = new int[size];
+            for (int j = 0; j < size; j++) {
+                copyV[j] = vars[order[i + j]];
+                copyC[j] = coeffs[order[i + j]];
+            }
+            int g = gcd(copyC);
+            if (size == 1) {
+                outerV[z] = copyV[0];
+                outerC[z] = copyC[0];
+                continue;
+            }
+            for (int j = 0; j < size; j++) {
+                copyC[j] /= g;
+            }
+            int[] bounds = VariableUtils.boundsForScalar(copyV, copyC);
+            outerV[z] = model.intVar(bounds[0], bounds[1]);
+            outerC[z] = g;
+            model.scalar(copyV, copyC, "=", outerV[z], Integer.MAX_VALUE).post();
+        }
+        return model.scalar(Arrays.copyOf(outerV, z), Arrays.copyOf(outerC, z), op.toString(), result,
+                minCardForDecomposition);
+    }
+
+    /**
+     * @param coeffs non-zero coefficients
+     * @return the greatest common divisor of the absolute values of <i>coeffs</i>
+     */
+    private static int gcd(int[] coeffs) {
+        long g = 0;
+        for (int i = 0; i < coeffs.length && g != 1; i++) {
+            long a = Math.abs((long) coeffs[i]);
+            while (a != 0) {
+                long t = g % a;
+                g = a;
+                a = t;
+            }
+        }
+        return g > Integer.MAX_VALUE ? 1 : (int) g;
     }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

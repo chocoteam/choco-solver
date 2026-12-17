@@ -30,6 +30,13 @@ NEXT MILESTONE
   Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
 - LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
   no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
+- `scalar` (and `sum`) divide the coefficients by their gcd when posted, and round the constant accordingly
+  (e.g., `2.x + 2.y <= 31` is `x + y <= 15`; `3.x + 6.y = 10` is the false constraint, `3.x + 6.y != 10` the true one).
+  A large sum is decomposed after this normalization, constants and duplicate variables being folded first;
+  its partial sums group the variables by coefficient and are divided by the gcd of their coefficients.
+  With LCG, a linear equality is no longer turned into a table (that is, into clauses): `PropScalar` is explained.
+  Posting `2.b1 + ... + 2.b156 <= 30` over booleans with LCG and table substitution created 1,376,736 clauses (256 MB), it now creates none;
+  a reified linear equality no longer fails with LCG and table substitution ("Cannot reify a constraint without propagator")
 - Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
   the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
   with a constant factor, `times` returns an affine view
