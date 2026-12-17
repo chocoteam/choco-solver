@@ -66,10 +66,12 @@ NEXT MILESTONE
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
 - Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
+- Fix `cumulative` losing solutions when the duration of a task can be 0 (#1314): without LCG (and during the initial propagation with LCG), the time-table filtering forbade such a task to start or end inside a part of the profile it cannot overlap, although a task of length 0 fits there (e.g., maximizing the start of a task of length 0 in a FlatZinc `disjunctive` gave a wrong optimum)
 
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
 - Jean-Guillaume Fages <jg.fages@cosling.com>
+- dodoshell <326978213+dodoshell@users.noreply.github.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.4...v6.0.5

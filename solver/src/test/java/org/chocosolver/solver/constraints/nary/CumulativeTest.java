@@ -8,15 +8,22 @@ package org.chocosolver.solver.constraints.nary;
 
 import org.chocosolver.solver.*;
 import org.chocosolver.solver.exception.ContradictionException;
+import org.chocosolver.solver.search.strategy.Search;
+import org.chocosolver.solver.search.strategy.assignments.DecisionOperatorFactory;
+import org.chocosolver.solver.search.strategy.selectors.values.IntDomainMin;
+import org.chocosolver.solver.search.strategy.selectors.variables.InputOrder;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.Task;
+import org.chocosolver.util.tools.ArrayUtils;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.chocosolver.solver.search.strategy.Search.lastConflict;
@@ -693,5 +700,83 @@ public class CumulativeTest {
             Assert.assertEquals(sol.getIntVal(e[1]), sol.getIntVal(s[1]));
         });
         Assert.assertEquals(model.getSolver().getSolutionCount(), 9);
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "trueOrFalse", dataProviderClass = Providers.class)
+    public void testZeroDurationTaskInsideAnotherTask(boolean lcg) {
+        // #1314: a task of duration 0 may start inside another task
+        Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+        IntVar s = model.intVar("s", 0, 1);
+        IntVar d = model.intVar("d", 0, 2);
+        Task[] tasks = {model.taskVar(model.intVar(0), model.intVar(2)), model.taskVar(s, d)};
+        model.cumulative(tasks, new IntVar[]{model.intVar(1), model.intVar(1)}, model.intVar(1)).post();
+        Solution best = model.getSolver().findOptimalSolution(s, Model.MAXIMIZE);
+        Assert.assertNotNull(best);
+        Assert.assertEquals(best.getIntVal(s), 1);
+        Assert.assertEquals(best.getIntVal(d), 0);
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "provideLcgAndBounded")
+    public void testZeroDurationTasksVsBruteForce(boolean lcg, boolean bounded) {
+        // #1314: tasks whose duration can be 0, next to a task running from 1 to 4 (height 1, capacity 2)
+        int[] heights = {1, 2, 2};
+        Set<String> expected = new HashSet<>();
+        for (int s1 = 0; s1 <= 5; s1++) {
+            for (int d1 = 0; d1 <= 2; d1++) {
+                for (int s2 = 0; s2 <= 5; s2++) {
+                    for (int d2 = 0; d2 <= 2; d2++) {
+                        for (int s3 = 0; s3 <= 5; s3++) {
+                            for (int d3 = 0; d3 <= 2; d3++) {
+                                int[] s = {s1, s2, s3};
+                                int[] d = {d1, d2, d3};
+                                boolean ok = true;
+                                for (int t = 0; t < 8 && ok; t++) {
+                                    int load = 1 <= t && t < 4 ? 1 : 0;
+                                    for (int i = 0; i < 3; i++) {
+                                        if (s[i] <= t && t < s[i] + d[i]) {
+                                            load += heights[i];
+                                        }
+                                    }
+                                    ok = load <= 2;
+                                }
+                                if (ok) {
+                                    expected.add(Arrays.toString(s) + Arrays.toString(d));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+        IntVar[] s = model.intVarArray("s", 3, 0, 5, bounded);
+        IntVar[] d = model.intVarArray("d", 3, 0, 2, bounded);
+        IntVar[] e = model.intVarArray("e", 3, 0, 7, bounded);
+        Task[] tasks = new Task[4];
+        IntVar[] h = new IntVar[4];
+        for (int i = 0; i < 3; i++) {
+            tasks[i] = new Task(s[i], d[i], e[i]);
+            h[i] = model.intVar(heights[i]);
+        }
+        tasks[3] = model.taskVar(model.intVar(1), 3);
+        h[3] = model.intVar(1);
+        model.cumulative(tasks, h, model.intVar(2)).post();
+        // bounded domains only provide bound literals in LCG: branch with bound splits
+        model.getSolver().setSearch(Search.intVarSearch(new InputOrder<>(model), new IntDomainMin(),
+                DecisionOperatorFactory.makeIntSplit(), ArrayUtils.append(s, d)));
+        Set<String> found = new HashSet<>();
+        while (model.getSolver().solve()) {
+            int[] sv = Arrays.stream(s).mapToInt(IntVar::getValue).toArray();
+            int[] dv = Arrays.stream(d).mapToInt(IntVar::getValue).toArray();
+            String sol = Arrays.toString(sv) + Arrays.toString(dv);
+            Assert.assertTrue(expected.contains(sol), sol);
+            Assert.assertTrue(found.add(sol), sol);
+        }
+        Assert.assertEquals(found.size(), expected.size());
+    }
+
+    @DataProvider(name = "provideLcgAndBounded")
+    private Object[][] provideLcgAndBounded() {
+        return Providers.merge(Providers.trueOrFalse(), Providers.trueOrFalse());
     }
 }

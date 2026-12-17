@@ -456,8 +456,11 @@ public class PropagatorCumulative extends Propagator<IntVar> {
                                 // This can happen when lb(duration) = 0
                                 break;
                         } while (end < profile.getEndRectangle(j));
-                    } else {
+                    } else if (task.getMinDuration() > 0) {
                         hasFiltered |= filterEst(task, height, Math.min(task.getLst(), profile.getEndRectangle(j)), this);
+                    } else {
+                        // a task of duration 0 can start inside the rectangle: only the starts before its ect are forbidden
+                        hasFiltered |= filterEst(task, height, Math.min(task.getEct(), profile.getEndRectangle(j)), this);
                     }
                 }
                 j++;
@@ -504,8 +507,11 @@ public class PropagatorCumulative extends Propagator<IntVar> {
                                 // This can happen when lb(duration) = 0
                                 break;
                         } while (begin > profile.getStartRectangle(j));
-                    } else {
+                    } else if (task.getMinDuration() > 0) {
                         hasFiltered |= filterLct(task, height, Math.max(profile.getStartRectangle(j), task.getEct()), this);
+                    } else {
+                        // a task of duration 0 can end inside the rectangle: only the ends after its lst are forbidden
+                        hasFiltered |= filterLct(task, height, Math.max(profile.getStartRectangle(j), task.getLst()), this);
                     }
                 }
                 j--;
