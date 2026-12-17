@@ -10,9 +10,7 @@ import org.chocosolver.memory.IStateInt;
 import org.chocosolver.solver.constraints.Propagator;
 import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
-import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
-import org.chocosolver.solver.variables.OptionalTask;
 import org.chocosolver.solver.variables.Task;
 import org.chocosolver.solver.variables.events.IntEventType;
 import org.chocosolver.solver.variables.events.PropagatorEventType;
@@ -59,30 +57,23 @@ public class PropSpan extends Propagator<IntVar> {
     private static IntVar[] extractVars(Task span, Task[] tasks, IntVar varN) {
         IntVar[] array = new IntVar[(tasks.length + 1) * 3 + 1];
         int idx = 0;
-        final BoolVar present = span.getStart().getModel().boolVar(true);
         for (int i = 0; i < tasks.length; i++) {
             array[idx++] = tasks[i].getStart();
             array[idx++] = tasks[i].getEnd();
-            if (tasks[i] instanceof OptionalTask optionalTask) {
-                array[idx++] = optionalTask.getPerformed();
-            } else {
-                array[idx++] = present;
-            }
+            array[idx++] = tasks[i].getPerformed();
         }
         array[idx++] = span.getStart();
         array[idx++] = span.getEnd();
-        if (span instanceof OptionalTask optionalSpan) {
-            array[idx++] = optionalSpan.getPerformed();
-        } else {
-            array[idx++] = present;
-        }
+        array[idx++] = span.getPerformed();
         array[idx] = varN;
         return array;
     }
 
     @Override
     public int getPropagationConditions(int vIdx) {
-        if (vIdx % 3 == 0) { // start variables
+        if (vIdx == 3 * (tasks.length + 1)) { // varN
+            return IntEventType.boundAndInst();
+        } else if (vIdx % 3 == 0) { // start variables
             return IntEventType.lowerBoundAndInst();
         } else if (vIdx % 3 == 1) { // end variables
             return IntEventType.upperBoundAndInst();
@@ -283,11 +274,11 @@ public class PropSpan extends Propagator<IntVar> {
                 if (!performed) {
                     return ESat.FALSE;
                 }
-                boolean isSpanningOver = span.getEst() <= tasks[i].getEst() && tasks[i].getLct() <= span.getLct();
-                if (!isSpanningOver) {
-                    return ESat.FALSE;
-                }
                 if (tasks[i].mustBePerformed()) {
+                    boolean isSpanningOver = span.getEst() <= tasks[i].getEst() && tasks[i].getLct() <= span.getLct();
+                    if (!isSpanningOver) {
+                        return ESat.FALSE;
+                    }
                     nbPerformed++;
                     perfStart |= tasks[i].isStartInstantiatedTo(span.getEst());
                     perfEnd |= tasks[i].isEndInstantiatedTo(span.getLct());

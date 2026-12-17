@@ -350,10 +350,11 @@ public class PropagatorCumulative extends Propagator<IntVar> {
      * @param end      the end instant
      */
     private void addLiteralsCapacityAndTasks(
-            final TIntArrayList literals,
-            final int k,
-            final int begin,
-            final int end) {
+        final TIntArrayList literals,
+        final int k,
+        final int begin,
+        final int end
+    ) {
         literals.add(capacity.getMaxLit());
         addLiteralsTasks(literals, k, begin, end);
     }
@@ -367,10 +368,11 @@ public class PropagatorCumulative extends Propagator<IntVar> {
      * @param end      the end instant
      */
     private void addLiteralsTasks(
-            final TIntArrayList literals,
-            final int j,
-            final int begin,
-            final int end) {
+        final TIntArrayList literals,
+        final int j,
+        final int begin,
+        final int end
+    ) {
         BitSet indexesTask = profile.fillList(j, activeTasks);
         for (int i = indexesTask.nextSetBit(0); i >= 0; i = indexesTask.nextSetBit(i + 1)) {
             literals.add(getNegGeqLit(tasks[i].getEnd(), end));

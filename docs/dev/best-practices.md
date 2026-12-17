@@ -200,6 +200,14 @@ vars[n].removeValue(i + offSet, this,
 
 `lcg()` and the `r(...)` overloads are defined in `Propagator`.
 
+In a propagator, test `lcg()` (that is, `Solver.isLcgActive()`), not `Solver.isLCG()`: LCG is paused during the
+initial propagation (`Solver.deactivateLcg()`/`reactivateLcg()`), as root-level deductions need no explanation.
+So both branches of `lcg() ? ... : ...` run in LCG mode, and the propagator must be correct either way.
+`Solver.isLCG()` remains the test for the choices made once, in factories and constructors.
+Bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) cannot be explained:
+LCG variables (`IntVarEagerLit`, `IntVarLazyLit`) accept them only while LCG is paused, and throw an
+`UnsupportedOperationException` otherwise. Call them only in the `!lcg()` branch.
+
 ### 3.2 LCG: bounded domains provide no equality literals
 
 **Rule.** A propagator whose reasons use `x.getLit(v, IntVar.LR_EQ)` must not receive a bounded variable in LCG mode.

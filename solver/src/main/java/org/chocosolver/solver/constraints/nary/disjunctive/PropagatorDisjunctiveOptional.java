@@ -78,9 +78,17 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
 
         boolean recompute = false;
         for (int i = 0; i < tasks.length; i++) {
-            if (tasks[i].mayBePerformed() && !tasks[i].mustBePerformed()) { // OptionalTask
-                recompute = true;
-                break;
+            if (tasks[i].mayBePerformed()) {
+                indexesWithOptional.add(performedAndOptionalTasks.size());
+                performedAndOptionalTasks.add(tasks[i]);
+                performedAndOptionalMirrorTasks.add(tasks[i].getMirror());
+                if (tasks[i].mustBePerformed()) {
+                    indexes.add(performedTasks.size());
+                    performedTasks.add(tasks[i]);
+                    performedMirrorTasks.add(tasks[i].getMirror());
+                } else {
+                    recompute = true;
+                }
             }
         }
         this.shouldRecomputePerformed = recompute;
@@ -224,7 +232,7 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
                 if (!taskj.mayBePerformed()) {
                     continue;
                 }
-                hasFiltered = filterDisjunctive(taski, taskj, this);
+                hasFiltered |= filterDisjunctive(taski, taskj, this);
             }
         }
         return hasFiltered;
@@ -237,18 +245,16 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
         while (hasFiltered) {
             while (hasFiltered) {
                 while (hasFiltered) {
-                    while (hasFiltered) {
-                        hasFiltered = filterTwoByTwo();
-                        overloadChecking();
-                        hasFiltered |= detectablePrecedences(performedAndOptionalTasks);
-                        hasFiltered |= detectablePrecedences(performedAndOptionalMirrorTasks);
-                    }
-                    hasFiltered = notFirstNotLast(performedAndOptionalTasks);
-                    hasFiltered |= notFirstNotLast(performedAndOptionalMirrorTasks);
+                    hasFiltered = filterTwoByTwo();
+                    overloadChecking();
+                    hasFiltered |= detectablePrecedences(performedAndOptionalTasks);
+                    hasFiltered |= detectablePrecedences(performedAndOptionalMirrorTasks);
                 }
-                hasFiltered = edgeFinding(performedTasks);
-                hasFiltered |= edgeFinding(performedMirrorTasks);
+                hasFiltered = notFirstNotLast(performedAndOptionalTasks);
+                hasFiltered |= notFirstNotLast(performedAndOptionalMirrorTasks);
             }
+            hasFiltered = edgeFinding(performedTasks);
+            hasFiltered |= edgeFinding(performedMirrorTasks);
         }
     }
 
@@ -313,6 +319,7 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
                     performedAndOptionalTasks.add(tasks[i]);
                     performedAndOptionalMirrorTasks.add(tasks[i].getMirror());
                     if (tasks[i].mustBePerformed()) {
+                        indexes.add(performedTasks.size());
                         performedTasks.add(tasks[i]);
                         performedMirrorTasks.add(tasks[i].getMirror());
                     }

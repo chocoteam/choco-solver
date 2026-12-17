@@ -42,7 +42,6 @@ public class PropagatorDisjunctive extends Propagator<IntVar> {
         return list.toArray(IntVar[]::new);
     }
 
-    private final boolean shouldRecomputePerformed;
     private final Task[] tasks;
     private final List<Integer> indexes;
     private final List<Task> performedTasks;
@@ -90,14 +89,15 @@ public class PropagatorDisjunctive extends Propagator<IntVar> {
         this.performedTasks = new ArrayList<>(tasks.length);
         this.performedMirrorTasks = new ArrayList<>(tasks.length);
 
-        boolean recompute = false;
         for (int i = 0; i < tasks.length; i++) {
-            if (tasks[i].mayBePerformed() && !tasks[i].mustBePerformed()) { // OptionalTask
-                recompute = true;
-                break;
-            }
+            indexes.add(performedTasks.size());
+            performedTasks.add(tasks[i]);
+            performedMirrorTasks.add(tasks[i].getMirror());
+            int idx = queue.size();
+            queue.add(idx);
+            queue2.add(idx);
+            indexes2.add(idx);
         }
-        this.shouldRecomputePerformed = recompute;
     }
 
     private boolean immediateSelections(final List<Task> tasks) throws ContradictionException {
@@ -246,31 +246,8 @@ public class PropagatorDisjunctive extends Propagator<IntVar> {
         return hasFiltered;
     }
 
-    private void computeMustBePerformedTasks() {
-        if (shouldRecomputePerformed || model.getSolver().getNodeCount() == 0) {
-            indexes.clear();
-            performedTasks.clear();
-            performedMirrorTasks.clear();
-            queue.clear();
-            queue2.clear();
-            indexes2.clear();
-            for (int i = 0; i < tasks.length; i++) {
-                if (tasks[i].mustBePerformed()) {
-                    indexes.add(performedTasks.size());
-                    performedTasks.add(tasks[i]);
-                    performedMirrorTasks.add(tasks[i].getMirror());
-                    int idx = queue.size();
-                    queue.add(idx);
-                    queue2.add(idx);
-                    indexes2.add(idx);
-                }
-            }
-        }
-    }
-
     @Override
     public void propagate(int evtmask) throws ContradictionException {
-        computeMustBePerformedTasks();
         boolean hasFiltered = true;
         while (hasFiltered) {
             while (hasFiltered) {

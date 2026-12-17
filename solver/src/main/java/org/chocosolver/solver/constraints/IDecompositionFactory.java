@@ -754,6 +754,7 @@ public interface IDecompositionFactory extends ISelf<Model> {
         BoolVar pSpan = span.getPerformed();
         if (tasks.length == 0) {
             pSpan.eq(0).post();
+            varN.eq(0).post();
             return;
         }
         BoolVar[] perfVars = ISchedulingFactory.extractPerformedVars(tasks);
@@ -797,7 +798,7 @@ public interface IDecompositionFactory extends ISelf<Model> {
         IntVar d2 = task2.getEnd().sub(task1.getStart()).intVar();
 
         IntVar min = ref().intVar(Math.min(d1.getLB(), d2.getLB()), Math.min(d1.getUB(), d2.getUB()));
-        IntVar max = ref().intVar(Math.min(d1.getLB(), d2.getLB()), Math.min(d1.getUB(), d2.getUB()));
+        IntVar max = ref().intVar(0, Math.max(d1.getUB(), d2.getUB()));
 
         ref().min(min, d1, d2).post();
         ref().max(max, ref().intVar(0), min).post();

@@ -102,7 +102,7 @@ public class PropIntersect extends Propagator<IntVar> {
         if (task1.mustBePerformed() && task2.mustBePerformed()) {
             intersection.updateUpperBound(task1.getMaxDuration(), this);
             intersection.updateUpperBound(task2.getMaxDuration(), this);
-            int lb = Math.max(0, Math.min(task1.getLct() - task2.getLst(), task2.getLct() - task1.getLst()));
+            int lb = Math.max(0, Math.min(task1.getEct() - task2.getLst(), task2.getEct() - task1.getLst()));
             int ub = Math.max(0, Math.min(task1.getLct() - task2.getEst(), task2.getLct() - task1.getEst()));
             intersection.updateBounds(lb, ub, this);
         }

@@ -6,7 +6,9 @@
  */
 package org.chocosolver.solver.constraints.nary.disjunctive;
 
+import org.chocosolver.sat.Reason;
 import org.chocosolver.solver.ICause;
+import org.chocosolver.solver.constraints.Explained;
 import org.chocosolver.solver.constraints.Propagator;
 import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
@@ -17,6 +19,7 @@ import org.chocosolver.util.ESat;
 
 import static org.chocosolver.solver.constraints.nary.cumulative.SchedulingUtils.intersect;
 
+@Explained
 public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
     public static boolean filterDisjunction(Task before, Task after, ICause cause) throws ContradictionException {
         boolean hasFiltered = false;
@@ -40,6 +43,58 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
             return filterDisjunction(task1, task2, cause);
         } else if (task2.getLst() < task1.getEct()) { // task2 is before task1
             return filterDisjunction(task2, task1, cause);
+        }
+        return false;
+    }
+
+    public static boolean filterDisjunctionLcg(Task before, Task after, Propagator<?> cause) throws ContradictionException {
+        boolean hasFiltered = false;
+        if (after.mustBePerformed()) {
+            final int[] ps = new int[5];
+            ps[1] = after.getPerformed().getMaxLit();
+            ps[2] = before.getStart().getMaxLit();
+            ps[3] = after.getEnd().getMinLit();
+            ps[4] = after.getStart().getMaxLit();
+            Reason reason = cause.r(ps);
+
+            hasFiltered |= before.updateLct(after.getLst(), cause, reason);
+        }
+        if (before.mustBePerformed()) {
+            final int[] ps = new int[5];
+            ps[1] = before.getPerformed().getMaxLit();
+            ps[2] = before.getStart().getMaxLit();
+            ps[3] = after.getEnd().getMinLit();
+            ps[4] = before.getEnd().getMinLit();
+            Reason reason = cause.r(ps);
+
+            hasFiltered |= after.updateEst(before.getEct(), cause, reason);
+        }
+        return hasFiltered;
+    }
+
+    public static boolean filterDisjunctiveLcg(Task task1, Task task2, Propagator<?> cause) throws ContradictionException {
+        if (intersect(task1, task2)) {
+            if (task1.mustBePerformed()) {
+                final int[] ps = new int[6];
+                ps[1] = task1.getStart().getMaxLit();
+                ps[2] = task1.getEnd().getMinLit();
+                ps[3] = task2.getStart().getMaxLit();
+                ps[4] = task2.getEnd().getMinLit();
+                ps[5] = task1.getPerformed().getMaxLit();
+                return task2.forceToBeUnperformed(cause, cause.r(ps));
+            } else if (task2.mustBePerformed()) {
+                final int[] ps = new int[6];
+                ps[1] = task1.getStart().getMaxLit();
+                ps[2] = task1.getEnd().getMinLit();
+                ps[3] = task2.getStart().getMaxLit();
+                ps[4] = task2.getEnd().getMinLit();
+                ps[5] = task2.getPerformed().getMaxLit();
+                return task1.forceToBeUnperformed(cause, cause.r(ps));
+            }
+        } else if (task1.getLst() < task2.getEct()) { // task1 before task2
+            return filterDisjunctionLcg(task1, task2, cause);
+        } else if (task2.getLst() < task1.getEct()) { // task2 is before task1
+            return filterDisjunctionLcg(task2, task1, cause);
         }
         return false;
     }
@@ -73,7 +128,11 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
 
     @Override
     public void propagate(int evtmask) throws ContradictionException {
-        filterDisjunctive(task1, task2, this);
+        if (lcg()) {
+            filterDisjunctiveLcg(task1, task2, this);
+        } else {
+            filterDisjunctive(task1, task2, this);
+        }
         if (!task1.mayBePerformed() || !task2.mayBePerformed()) {
             setPassive();
         }

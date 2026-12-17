@@ -219,7 +219,7 @@ public class Task extends Propagator<IntVar> {
         return start.isInstantiatedTo(t);
     }
 
-    public boolean isDurationInstantiated(int t) {
+    public boolean isDurationInstantiatedTo(int t) {
         return duration.isInstantiatedTo(t);
     }
 

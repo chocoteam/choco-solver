@@ -9,9 +9,7 @@ package org.chocosolver.solver.constraints.nary.alternative;
 import org.chocosolver.solver.constraints.Propagator;
 import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
-import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
-import org.chocosolver.solver.variables.OptionalTask;
 import org.chocosolver.solver.variables.Task;
 import org.chocosolver.solver.variables.events.IntEventType;
 import org.chocosolver.solver.variables.events.PropagatorEventType;
@@ -74,24 +72,15 @@ public class PropAlternative extends Propagator<IntVar> {
 
     private static IntVar[] extractVars(Task alter, Task[] tasks, IntVar varN) {
         IntVar[] array = new IntVar[(tasks.length + 1) * 3 + 1];
-        final BoolVar present = varN.getModel().boolVar(true);
         int idx = 0;
         for (int i = 0; i < tasks.length; i++) {
             array[idx++] = tasks[i].getStart();
             array[idx++] = tasks[i].getEnd();
-            if (tasks[i] instanceof OptionalTask optionalTask) {
-                array[idx++] = optionalTask.getPerformed();
-            } else {
-                array[idx++] = present;
-            }
+            array[idx++] = tasks[i].getPerformed();
         }
         array[idx++] = alter.getStart();
         array[idx++] = alter.getEnd();
-        if (alter instanceof OptionalTask optionalTask) {
-            array[idx++] = optionalTask.getPerformed();
-        } else {
-            array[idx++] = present;
-        }
+        array[idx++] = alter.getPerformed();
         array[idx] = varN;
         return array;
     }
@@ -141,17 +130,17 @@ public class PropAlternative extends Propagator<IntVar> {
             idxArray[idx - 1] = taskIdx;
             array[idx - 1] = newValue;
         }
-        // Maintains the order of the array and idxArray, so that the last element is always the min (for est) or max (for lct)
+        // Maintains the order of the array and idxArray, so that the last element is always the max (for est) or min (for lct)
         int i = idx - 1;
         if (est) {
-            // the last element is always the min
+            // the last element is always the max
             while (i > 0 && array[i] < array[i - 1]) {
                 swap(array, i);
                 swap(idxArray, i);
                 i--;
             }
         } else {
-            // the last element is always the max
+            // the last element is always the min
             while (i > 0 && array[i] > array[i - 1]) {
                 swap(array, i);
                 swap(idxArray, i);
