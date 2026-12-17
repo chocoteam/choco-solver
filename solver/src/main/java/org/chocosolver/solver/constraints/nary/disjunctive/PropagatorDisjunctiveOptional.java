@@ -11,6 +11,7 @@ import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.Task;
+import org.chocosolver.solver.variables.events.IntEventType;
 import org.chocosolver.util.ESat;
 
 import java.util.ArrayList;
@@ -43,7 +44,6 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
         return list.toArray(IntVar[]::new);
     }
 
-    private final boolean shouldRecomputePerformed;
     private final Task[] tasks;
     private final List<Integer> indexes;
     private final List<Task> performedTasks;
@@ -76,7 +76,6 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
         this.performedAndOptionalMirrorTasks = new ArrayList<>(tasks.length);
         this.indexesWithOptional = new ArrayList<>(tasks.length);
 
-        boolean recompute = false;
         for (int i = 0; i < tasks.length; i++) {
             if (tasks[i].mayBePerformed()) {
                 indexesWithOptional.add(performedAndOptionalTasks.size());
@@ -86,12 +85,14 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
                     indexes.add(performedTasks.size());
                     performedTasks.add(tasks[i]);
                     performedMirrorTasks.add(tasks[i].getMirror());
-                } else {
-                    recompute = true;
                 }
             }
         }
-        this.shouldRecomputePerformed = recompute;
+    }
+
+    @Override
+    public int getPropagationConditions(int idx) {
+        return IntEventType.boundAndInst();
     }
 
     private boolean edgeFinding(List<Task> tasks) throws ContradictionException {
@@ -306,23 +307,21 @@ public class PropagatorDisjunctiveOptional extends Propagator<IntVar> {
     }
 
     private void computeMustBePerformedTasks() {
-        if (shouldRecomputePerformed || model.getSolver().getNodeCount() == 0) {
-            indexes.clear();
-            indexesWithOptional.clear();
-            performedTasks.clear();
-            performedMirrorTasks.clear();
-            performedAndOptionalTasks.clear();
-            performedAndOptionalMirrorTasks.clear();
-            for (int i = 0; i < tasks.length; i++) {
-                if (tasks[i].mayBePerformed()) {
-                    indexesWithOptional.add(performedAndOptionalTasks.size());
-                    performedAndOptionalTasks.add(tasks[i]);
-                    performedAndOptionalMirrorTasks.add(tasks[i].getMirror());
-                    if (tasks[i].mustBePerformed()) {
-                        indexes.add(performedTasks.size());
-                        performedTasks.add(tasks[i]);
-                        performedMirrorTasks.add(tasks[i].getMirror());
-                    }
+        indexes.clear();
+        indexesWithOptional.clear();
+        performedTasks.clear();
+        performedMirrorTasks.clear();
+        performedAndOptionalTasks.clear();
+        performedAndOptionalMirrorTasks.clear();
+        for (int i = 0; i < tasks.length; i++) {
+            if (tasks[i].mayBePerformed()) {
+                indexesWithOptional.add(performedAndOptionalTasks.size());
+                performedAndOptionalTasks.add(tasks[i]);
+                performedAndOptionalMirrorTasks.add(tasks[i].getMirror());
+                if (tasks[i].mustBePerformed()) {
+                    indexes.add(performedTasks.size());
+                    performedTasks.add(tasks[i]);
+                    performedMirrorTasks.add(tasks[i].getMirror());
                 }
             }
         }

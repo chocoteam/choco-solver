@@ -236,9 +236,6 @@ public interface IDecompositionFactory extends ISelf<Model> {
     /**
      * Creates a decomposition of the disjunctive constraint.
      * This constraint ensures that no two tasks overlap.
-     * <p>
-     * If a task is optional, it can be performed with a duration of 0 and the other mandatory tasks can overlap it.
-     * Otherwise, the task must be performed and cannot be overlapped by any other task even if it has a duration of 0.
      *
      * @param tasks array of tasks
      * @param strict set to <i>true</i> to prevent overlapping even if the duration is equal to 0
@@ -247,13 +244,15 @@ public interface IDecompositionFactory extends ISelf<Model> {
         // all durations must be positive or zero
         for (int i = 0; i < tasks.length; i++) {
             BoolVar di0 = strict ? ref().boolVar(false) : ref().isEq(tasks[i].getDuration(), 0);
+            BoolVar pi = tasks[i].getPerformed();
             for (int j = i + 1; j < tasks.length; j++) {
                 BoolVar dj0 = strict ? ref().boolVar(false) : ref().isEq(tasks[j].getDuration(), 0);
+                BoolVar pj = tasks[j].getPerformed();
                 BoolVar ibeforej = ref().scalar(new IntVar[]{tasks[i].getStart(), tasks[i].getDuration(), tasks[j].getStart()},
                         new int[]{1, 1, -1}, "<=", 0).reify();
                 BoolVar jbeforei = ref().scalar(new IntVar[]{tasks[j].getStart(), tasks[j].getDuration(), tasks[i].getStart()},
                         new int[]{1, 1, -1}, "<=", 0).reify();
-                ref().addClauses(new BoolVar[]{di0, dj0, ibeforej, jbeforei}, new BoolVar[]{});
+                ref().addClauses(new BoolVar[]{di0, dj0, ibeforej, jbeforei, pi.not(), pj.not()}, new BoolVar[]{});
             }
         }
     }
@@ -793,15 +792,17 @@ public interface IDecompositionFactory extends ISelf<Model> {
      */
     default void intersectionDec(Task task1, Task task2, IntVar intersection) {
         ref().arithm(intersection, ">=", 0).post();
+        ref().arithm(intersection, "<=", task1.getDuration()).post();
+        ref().arithm(intersection, "<=", task2.getDuration()).post();
 
-        IntVar d1 = task1.getEnd().sub(task2.getStart()).intVar();
-        IntVar d2 = task2.getEnd().sub(task1.getStart()).intVar();
+        IntVar s = ref().intVar(Math.min(task1.getEst(), task2.getEst()), Math.max(task1.getLst(), task2.getLst()));
+        IntVar e = ref().intVar(Math.min(task1.getEct(), task2.getEct()), Math.max(task1.getLct(), task2.getLct()));
 
-        IntVar min = ref().intVar(Math.min(d1.getLB(), d2.getLB()), Math.min(d1.getUB(), d2.getUB()));
-        IntVar max = ref().intVar(0, Math.max(d1.getUB(), d2.getUB()));
+        IntVar max = ref().intVar(0, e.getUB() - s.getLB());
 
-        ref().min(min, d1, d2).post();
-        ref().max(max, ref().intVar(0), min).post();
+        ref().max(s, task1.getStart(), task2.getStart()).post();
+        ref().min(e, task1.getEnd(), task2.getEnd()).post();
+        ref().max(max, ref().intVar(0), e.sub(s).intVar()).post();
         ref().or(
             task1.getPerformed().not(),
             task2.getPerformed().not(),

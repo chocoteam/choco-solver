@@ -50,7 +50,7 @@ public class PropIntersectTest {
             model.getSolver().propagate();
             testBounds(task1, -2, 0, 8, 10);
             testBounds(task2, 6, 8, 11, 13);
-            testBounds(intersection, 2, 4);
+            testBounds(intersection, 1, 4);
         } catch (ContradictionException ex) {
             Assert.fail();
         }
@@ -143,6 +143,23 @@ public class PropIntersectTest {
         }
     }
 
+    @Test(groups = "1s", timeOut = 60000)
+    public void testFilter5() {
+        Model model = new Model();
+        Task task1 = model.taskVar(-2, 0, 15, 13, 15);
+        Task task2 = model.taskVar(6, 8, 5, 11, 13);
+        IntVar intersection = model.intVar(1, 20);
+        model.intersection(task1, task2, intersection).post();
+        try {
+            model.getSolver().propagate();
+            testBounds(task1, -2, 0, 13, 15);
+            testBounds(task2, 6, 8, 11, 13);
+            testBounds(intersection, 5, 5);
+        } catch (ContradictionException ex) {
+            Assert.fail();
+        }
+    }
+
     @Test(groups = "1s", timeOut = 60000, dataProvider = "trueOrFalse", dataProviderClass = Providers.class)
     public void testSolve(boolean lcg) {
         Model model = lcg ? new Model(SettingsBuilder.dev().setLCG(true)) : new Model();
@@ -162,7 +179,7 @@ public class PropIntersectTest {
         ));
         while (model.getSolver().solve()) {
         }
-        // 1080 if task1, task2 or both are not performed, and 50 solutions when both are performed
-        Assert.assertEquals(model.getSolver().getSolutionCount(), 1130);
+        // 1080 if task1, task2 or both are not performed, and 60 solutions when both are performed
+        Assert.assertEquals(model.getSolver().getSolutionCount(), 1140);
     }
 }

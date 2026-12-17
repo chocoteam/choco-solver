@@ -51,7 +51,7 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
         boolean hasFiltered = false;
         if (after.mustBePerformed()) {
             final int[] ps = new int[5];
-            ps[1] = after.getPerformed().getMaxLit();
+            ps[1] = after.getPerformed().getMinLit();
             ps[2] = before.getStart().getMaxLit();
             ps[3] = after.getEnd().getMinLit();
             ps[4] = after.getStart().getMaxLit();
@@ -61,7 +61,7 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
         }
         if (before.mustBePerformed()) {
             final int[] ps = new int[5];
-            ps[1] = before.getPerformed().getMaxLit();
+            ps[1] = before.getPerformed().getMinLit();
             ps[2] = before.getStart().getMaxLit();
             ps[3] = after.getEnd().getMinLit();
             ps[4] = before.getEnd().getMinLit();
@@ -80,7 +80,7 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
                 ps[2] = task1.getEnd().getMinLit();
                 ps[3] = task2.getStart().getMaxLit();
                 ps[4] = task2.getEnd().getMinLit();
-                ps[5] = task1.getPerformed().getMaxLit();
+                ps[5] = task1.getPerformed().getMinLit();
                 return task2.forceToBeUnperformed(cause, cause.r(ps));
             } else if (task2.mustBePerformed()) {
                 final int[] ps = new int[6];
@@ -88,7 +88,7 @@ public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
                 ps[2] = task1.getEnd().getMinLit();
                 ps[3] = task2.getStart().getMaxLit();
                 ps[4] = task2.getEnd().getMinLit();
-                ps[5] = task2.getPerformed().getMaxLit();
+                ps[5] = task2.getPerformed().getMinLit();
                 return task1.forceToBeUnperformed(cause, cause.r(ps));
             }
         } else if (task1.getLst() < task2.getEct()) { // task1 before task2

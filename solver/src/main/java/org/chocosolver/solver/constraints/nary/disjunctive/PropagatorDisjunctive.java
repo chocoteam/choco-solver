@@ -11,6 +11,7 @@ import org.chocosolver.solver.constraints.PropagatorPriority;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.Task;
+import org.chocosolver.solver.variables.events.IntEventType;
 import org.chocosolver.util.ESat;
 
 import java.util.*;
@@ -100,6 +101,11 @@ public class PropagatorDisjunctive extends Propagator<IntVar> {
         }
     }
 
+    @Override
+    public int getPropagationConditions(int idx) {
+        return IntEventType.boundAndInst();
+    }
+
     private boolean immediateSelections(final List<Task> tasks) throws ContradictionException {
         if (tasks.isEmpty()) {
             return false;
@@ -128,7 +134,7 @@ public class PropagatorDisjunctive extends Propagator<IntVar> {
                 // task at i2 is after all tasks at i1 and after
                 for (int j = i1; j < l1.size(); j++) {
                     // tj.end <= t2.start
-                    if (l1.get(j) != l2.get(i2)) {
+                    if (!Objects.equals(l1.get(j), l2.get(i2))) {
                         newEst.putIfAbsent(l2.get(i2), tasks.get(l1.get(j)).getEct());
                         newEst.put(l2.get(i2), Math.max(newEst.get(l2.get(i2)), tasks.get(l1.get(j)).getEct()));
                         newLct.putIfAbsent(l1.get(j), t2.getLst());

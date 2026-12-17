@@ -245,7 +245,7 @@ public class PropAlternative extends Propagator<IntVar> {
                 tasks[idx].forceToBeUnperformed(this);
             }
             candidates.clear();
-            if (!isPassive()) { // updateSpan() may call this method again once span is not performed
+            if (!isPassive()) { // updateAlter() may call this method again once alter is not performed
                 setPassive();
             }
         }
@@ -349,7 +349,7 @@ public class PropAlternative extends Propagator<IntVar> {
                     }
                 }
             }
-            return ESat.eval(varN.getValue() == nbPerformed);
+            return ESat.eval(varN.getValue() == nbPerformed && alter.mustBePerformed() == (nbPerformed > 0));
         }
         return ESat.UNDEFINED;
     }

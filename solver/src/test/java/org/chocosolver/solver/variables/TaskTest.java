@@ -496,8 +496,7 @@ public class TaskTest {
         }
     }
 
-    // This test will run 4 times since we have 5 parameters defined
-    @Test(dataProvider = "testForceToBe")
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "testForceToBe")
     public void testForceToBe(boolean optional, boolean forceTo, boolean shouldFail) {
         try {
             Task t = optional ? model.taskVar(start, 10, model.boolVar()) : model.taskVar(start, 10);

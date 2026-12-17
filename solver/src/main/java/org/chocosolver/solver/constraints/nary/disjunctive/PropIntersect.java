@@ -102,10 +102,17 @@ public class PropIntersect extends Propagator<IntVar> {
         if (task1.mustBePerformed() && task2.mustBePerformed()) {
             intersection.updateUpperBound(task1.getMaxDuration(), this);
             intersection.updateUpperBound(task2.getMaxDuration(), this);
-            int lb = Math.max(0, Math.min(task1.getEct() - task2.getLst(), task2.getEct() - task1.getLst()));
-            int ub = Math.max(0, Math.min(task1.getLct() - task2.getEst(), task2.getLct() - task1.getEst()));
+            int lb = Math.max(0, Math.min(task1.getEct(), task2.getEct()) - Math.max(task1.getLst(), task2.getLst()));
+            int ub = Math.max(0, Math.min(task1.getLct(), task2.getLct()) - Math.max(task1.getEst(), task2.getEst()));
             intersection.updateBounds(lb, ub, this);
+            if (includes(task1, task2) || includes(task2, task1)) {
+                intersection.updateLowerBound(Math.min(task1.getDuration().getLB(), task2.getDuration().getLB()), this);
+            }
         }
+    }
+
+    private boolean includes(Task t1, Task t2) {
+        return t1.getLst() <= t2.getEst() && t2.getLct() <= t1.getEct();
     }
 
     private boolean filterTaskWithIntersection(Task toFilter, Task otherTask) throws ContradictionException {
