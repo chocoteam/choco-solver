@@ -1188,11 +1188,13 @@ public class MiniSat implements SatFactory {
 
     void removeSatisfied(ArrayList<Clause> cs) {
         int i, j;
+        // compared with the index before any removal: the unforgettable learnt clauses are the first ones
+        int firstRemovable = cs == learnts ? learnt_first_removable : 0;
         for (i = j = 0; i < cs.size(); i++) {
             Clause c = cs.get(i);
             if (satisfied(c)) {
                 removeClause(cs.get(i));
-                if (i < learnt_first_removable) { // maintain the index
+                if (i < firstRemovable) { // maintain the index
                     learnt_first_removable--;
                     assert learnt_first_removable >= 0;
                 }

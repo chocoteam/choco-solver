@@ -43,6 +43,8 @@ NEXT MILESTONE
   added at the root node by the restart that follows (`Learn.onRestart()`, called by `Solver.restart()`), the unit clauses
   learnt from solutions are assigned again at each restart, and a solution at the root node ends the search without analyzing an empty clause.
   Add `MiniSat.addUnforgettableLearnt(TIntList)` and `MiniSat.getRootLevel()`
+- LCG: `MiniSat.removeSatisfied` lost the count of the unforgettable learnt clauses when several of them were satisfied at the root
+  (`IndexOutOfBoundsException` in `MiniSat.makeUnforgettable`, or a removable clause kept as unforgettable)
 - LCG: a solver can solve again after `Solver.reset()`. The new search failed whatever the first one was (first solution, all solutions,
   `findOptimalSolution`, `findLexOptimalSolution`): `IndexOutOfBoundsException` in `MiniSat.addLearnt`, "Unexpected contradiction ... sat failure",
   or a search that never ended. `reset()` now also cancels the SAT trail back to the root world (literals fixed by the previous search,
