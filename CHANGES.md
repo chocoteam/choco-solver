@@ -70,6 +70,7 @@ See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 - `times(X, Y, Z)`: when the bounds of `X * Y` overflow an int, the entailment check computed the product with int arithmetic (e.g., `65536 * 65536 = 0` was satisfied), which lost solutions when the constraint was reified and misled the solution checker
 - `table(vars, tuples)`: `maxSizeInMBToUseCompactTable` is now a memory budget shared by all the compact-table propagators of a model (default 1,024 MB), computed exactly; beyond it, STR2+ is used. Models with many tables (e.g., AircraftAssemblyLine) no longer run out of memory
 - Expressions: a logical expression over literals is posted as clauses, a comparison of linear expressions as a single `scalar`, and an expression over a single variable becomes a view or a reified membership, instead of intermediary variables or tables
+- `intValuePrecedeChain`: no longer accepts invalid solutions when a variable has a bounded domain that strictly contains T (#1303)
 
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
