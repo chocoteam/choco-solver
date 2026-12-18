@@ -254,3 +254,9 @@ jobs:
         run: |
           gh api -X PATCH "repos/${GITHUB_REPOSITORY}/milestones/${{ needs.prepare.outputs.milestone }}" \
             -f state=closed --jq '"Closed milestone \(.title)"'
+
+      # Last, so that a missing jar does not prevent the release or the milestone closing
+      - name: Attach the light jar to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release upload "v${VERSION}" "parsers/target/choco-solver-${VERSION}-light.jar"
