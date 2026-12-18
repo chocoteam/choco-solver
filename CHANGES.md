@@ -14,7 +14,10 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+- Fix `cumulative` losing solutions when the duration of a task can be 0 (#1314): without LCG (and during the initial propagation with LCG), the time-table filtering forbade such a task to start or end inside a part of the profile it cannot overlap, although a task of length 0 fits there (e.g., maximizing the start of a task of length 0 in a FlatZinc `disjunctive` gave a wrong optimum)
+
 #### Contributors to this release:
+- dodoshell <326978213+dodoshell@users.noreply.github.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.5...v6.0.6
