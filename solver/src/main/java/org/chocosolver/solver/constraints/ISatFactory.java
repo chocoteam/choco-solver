@@ -23,6 +23,7 @@ import org.chocosolver.solver.constraints.reification.LocalConstructiveDisjuncti
 import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.solver.variables.Variable;
+import org.chocosolver.util.tools.VariableUtils;
 
 import java.util.Arrays;
 
@@ -665,6 +666,8 @@ public interface ISatFactory extends ISelf<Model> {
     default boolean addTable(IntVar[] vars, Tuples tuples) {
         assert vars.length >= 2;
         assert (ref().getSolver().isLCG() || ref().getSettings().enableSAT());
+        // clauses use equality literals, which bounded variables do not provide with LCG
+        vars = VariableUtils.enumeratedCopies(ref(), vars, tuples);
         MiniSat sat = sat();
         sat.beforeAddingClauses();
         if (!tuples.isFeasible()) {

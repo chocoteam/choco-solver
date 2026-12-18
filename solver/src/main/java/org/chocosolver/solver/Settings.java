@@ -39,6 +39,8 @@ public class Settings {
 
     private final int enumeratedDomainSizeThreshold;
 
+    private final int enumeratedDomainSizeThresholdWithLcg;
+
     private final int minCardForSumDecomposition;
 
     private final boolean enableTableSubstitution;
@@ -105,6 +107,7 @@ public class Settings {
         this.cloneVariableArrayInPropagator = builder.cloneVariableArrayInPropagator();
         this.enableViews = builder.enableViews();
         this.enumeratedDomainSizeThreshold = builder.getEnumeratedDomainSizeThreshold();
+        this.enumeratedDomainSizeThresholdWithLcg = builder.getEnumeratedDomainSizeThresholdWithLcg();
         this.minCardForSumDecomposition = builder.getMinCardForSumDecomposition();
         this.enableTableSubstitution = builder.enableTableSubstitution();
         this.maxTupleSizeForSubstitution = builder.getMaxTupleSizeForSubstitution();
@@ -174,10 +177,21 @@ public class Settings {
     }
 
     /**
-     * @return maximum domain size threshold to force integer variable to be enumerated
+     * @return without LCG, the domain size from which an integer variable created with
+     * {@code intVar(name, lb, ub)} is bounded instead of enumerated (default is 65536)
+     * @see SettingsBuilder#setEnumeratedDomainSizeThreshold(int)
      */
     public int getEnumeratedDomainSizeThreshold() {
         return enumeratedDomainSizeThreshold;
+    }
+
+    /**
+     * @return with LCG, the domain size from which an integer variable created with
+     * {@code intVar(name, lb, ub)} is bounded instead of enumerated (default is 1000)
+     * @see SettingsBuilder#setEnumeratedDomainSizeThresholdWithLcg(int)
+     */
+    public int getEnumeratedDomainSizeThresholdWithLcg() {
+        return enumeratedDomainSizeThresholdWithLcg;
     }
 
     /**
@@ -202,7 +216,7 @@ public class Settings {
     }
 
     /**
-     * @return maximum estimated size, in MB, of the table to use compact table representation
+     * @return maximum estimated size, in MB, of all the compact tables of a model (beyond, tables use STR2+)
      */
     public long getMaxSizeInMBToUseCompactTable() {
         return maxSizeInMBToUseCompactTable;

@@ -137,6 +137,7 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * SAT solver, only for LCG
      */
     private final MiniSat mSat;
+    private boolean lcgPaused;
     private final IReasonManager reasonManager;
     /**
      * The objective manager declare
@@ -165,6 +166,12 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * May be different from 0 if some external backups have been made.
      */
     private int rootWorldIndex = 0;
+
+    /**
+     * With LCG, whether the SAT solver was consistent when the search started: an exhausted search may learn
+     * a conflict at the root level, which {@link #reset()} forgets with the learnt clauses.
+     */
+    private boolean satOkBeforeSearch = true;
 
     /**
      * Index of the world where the search starts, after initialization.
@@ -381,7 +388,7 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      * - start time recording,
      * - store root world
      * - push a backup world,
-     * - run the initial propagation,
+     * - run the initial propagation (with LCG paused, see {@link #deactivateLcg()}),
      * - initialize the Move and the search strategy
      */
     private boolean initialize() {
@@ -402,10 +409,20 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         try {
             mMeasures.incFixpointCount();
             // check sat
+            if (isLCG()) {
+                satOkBeforeSearch = getSat().ok_;
+            }
             if (isLCG() && !getSat().ok_) {
                 this.throwsException(Cause.Sat, null, null);
             }
-            doPropagate();
+            // Explanations are useless at root node: literals fixed by the initial propagation
+            // are below the SAT root level and are ignored by the conflict analysis.
+            deactivateLcg();
+            try {
+                doPropagate();
+            } finally {
+                reactivateLcg();
+            }
             action = extend;
             pushTrail(); // store state after initial propagation; w = 1 -> 2
             searchWorldIndex = mModel.getEnvironment().getWorldIndex(); // w = 2
@@ -763,7 +780,11 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         dpath.synchronize();
         objectivemanager.resetBestBounds();
         if (isLCG()) {
+            // the SAT trail follows the worlds: forget the literals fixed since the search started, including
+            // the unit clauses learnt at the root level, whose reasons are deleted with the learnt clauses
+            mSat.cancelUntil(mModel.getEnvironment().getWorldIndex());
             mSat.deleteAllLearnedClauses();
+            mSat.ok_ = satOkBeforeSearch;
         } else if (mModel.getHook(Model.MINISAT_HOOK_NAME) != null) {
             mModel.getMinisat().getPropSat().reset();
         }
@@ -870,12 +891,13 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         }
         searchMonitors.duringRestart();
         try {
+            L.onRestart();
             objectivemanager.postDynamicCut();
             mMeasures.incFixpointCount();
             doPropagate();
             action = extend;
         } catch (ContradictionException e) {
-            // trivial inconsistency is detected, due to the cut
+            // trivial inconsistency is detected, due to the cut or to what was learnt
             engine.flush();
             stop = true;
             canBeRepaired = false;
@@ -1115,6 +1137,60 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
      */
     public boolean isLCG() {
         return mSat != null;
+    }
+
+    /**
+     * @return <i>true</i> if LCG is on and not paused, <i>false</i> otherwise.
+     * When LCG is paused (see {@link #deactivateLcg()}), propagators do not compute explanations.
+     * @see Propagator#lcg()
+     */
+    public boolean isLcgActive() {
+        return mSat != null && !lcgPaused;
+    }
+
+    /**
+     * Pause LCG: from now on, propagators no longer compute explanations
+     * ({@link Propagator#lcg()} returns <i>false</i>), until {@link #reactivateLcg()} is called.
+     * The SAT solver and the literals are still maintained.
+     * <p>
+     * This is done automatically during the initial propagation, since explanations of
+     * root-level deductions are never used by the conflict analysis.
+     * </p>
+     * <p>
+     * <b>Use with care</b>: a deduction made while LCG is paused has no explanation.
+     * The conflict analysis treats it as a root-level fact, so it must actually hold at root level.
+     * Keeping, below the root node, deductions made while LCG is paused leads to unsound learnt
+     * clauses, hence wrong results (missed solutions, wrong optimality proofs).
+     * Below the root node, LCG can only be paused for a look-ahead whose deductions are all undone
+     * before search goes on, i.e. between {@link #pushTrail()} and {@link #cancelTrail()}
+     * (see {@link org.chocosolver.solver.search.strategy.selectors.values.IntDomainBest}).
+     * This method is public for advanced uses only; no check is made.
+     * </p>
+     * <p>
+     * A propagator must not rely on this state in its constructor: allocate LCG data structures
+     * when {@link #isLCG()} is true, not when {@link Propagator#lcg()} is true.
+     * </p>
+     *
+     * @see #reactivateLcg()
+     * @see #isLcgActive()
+     */
+    public void deactivateLcg() {
+        lcgPaused = true;
+    }
+
+    /**
+     * Resume LCG after a call to {@link #deactivateLcg()}:
+     * from now on, propagators compute explanations again.
+     * <p>
+     * <b>Use with care</b>: resuming LCG does not explain the deductions made while it was paused.
+     * They are still treated as root-level facts, so call this method before any decision is made
+     * on top of deductions that do not hold at root level.
+     * Each call to {@link #deactivateLcg()} should be paired with a call to this method,
+     * typically in a <code>finally</code> block.
+     * </p>
+     */
+    public void reactivateLcg() {
+        lcgPaused = false;
     }
 
     public MiniSat getSat() {

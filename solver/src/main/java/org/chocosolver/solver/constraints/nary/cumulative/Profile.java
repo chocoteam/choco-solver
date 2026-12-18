@@ -110,14 +110,13 @@ public class Profile {
      * @param tasksHeights the heights variables of the tasks
      * @param activeTasks  the indexes of tasks to consider
      */
-    public void buildProfile(final Task[] tasks, final IntVar[] tasksHeights, final IStateBitSet activeTasks) {
+    public void buildProfile(final Task[] tasks, final IntVar[] tasksHeights, final IStateBitSet activeTasks, boolean lcg) {
         clear();
         timePoints[idx] = Integer.MIN_VALUE;
         heights[idx] = 0;
         idx++;
         min = Integer.MAX_VALUE;
         max = Integer.MIN_VALUE;
-        final boolean lcg = tasks[0].getStart().getModel().getSolver().isLCG();
         for (int i = activeTasks.nextSetBit(0); i != -1; i = activeTasks.nextSetBit(i + 1)) {
             if (lcg) {
                 copyLST[i] = tasks[i].getLst();
@@ -131,7 +130,7 @@ public class Profile {
             buildProfileNaive(tasks, tasksHeights, activeTasks);
         } else {
             computed.clear();
-            buildProfileSweep(tasks, tasksHeights, activeTasks);
+            buildProfileSweep(tasks, tasksHeights, activeTasks, lcg);
         }
         timePoints[idx] = Integer.MAX_VALUE;
         heights[idx] = 0;
@@ -145,12 +144,11 @@ public class Profile {
      * @param tasksHeights the heights variables of the tasks
      * @param activeTasks  the indexes of tasks to consider
      */
-    private void buildProfileSweep(final Task[] tasks, final IntVar[] tasksHeights, final IStateBitSet activeTasks) {
+    private void buildProfileSweep(final Task[] tasks, final IntVar[] tasksHeights, final IStateBitSet activeTasks, boolean lcg) {
         eventPointSeries.generateEvents(tasks, tasksHeights, activeTasks);
         if (!eventPointSeries.isEmpty()) {
             int h = 0;
             list.clear();
-            final boolean lcg = tasksHeights[0].getModel().getSolver().isLCG();
             while (!eventPointSeries.isEmpty()) {
                 timePoints[idx] = eventPointSeries.getTimeFirstEvent();
                 while (!eventPointSeries.isEmpty() && eventPointSeries.getTimeFirstEvent() == timePoints[idx]) {

@@ -199,12 +199,32 @@ public final class IntVarLazyLit extends AbstractVariable implements IntVar, Lit
 
     @Override
     public boolean removeValues(IntIterableSet values, ICause cause, Reason reason) throws ContradictionException {
-        throw new UnsupportedOperationException("#removeValues");
+        checkLcgPaused("#removeValues");
+        boolean hasChanged = false;
+        int value = values.nextValue(getLB() - 1);
+        int vub = getUB();
+        while (value <= vub) {
+            hasChanged |= this.removeValue(value, cause, reason);
+            value = values.nextValue(value);
+            vub = getUB();
+        }
+        return hasChanged;
     }
 
     @Override
     public boolean removeAllValuesBut(IntIterableSet values, ICause cause, Reason reason) throws ContradictionException {
-        throw new UnsupportedOperationException("#removeAllValuesBut");
+        checkLcgPaused("#removeAllValuesBut");
+        boolean hasChanged = false;
+        int value = getLB();
+        int vub = getUB();
+        while (value <= vub) {
+            if (!values.contains(value)) {
+                hasChanged |= this.removeValue(value, cause, reason);
+            }
+            value = this.nextValue(value);
+            vub = getUB();
+        }
+        return hasChanged;
     }
 
     @Override
@@ -268,12 +288,36 @@ public final class IntVarLazyLit extends AbstractVariable implements IntVar, Lit
 
     @Override
     public boolean updateBounds(int lb, int ub, ICause cause, Reason reason) throws ContradictionException {
-        throw new UnsupportedOperationException("#updateBounds");
+        checkLcgPaused("#updateBounds");
+        return updateLowerBound(lb, cause, reason) | updateUpperBound(ub, cause, reason);
+    }
+
+    /**
+     * Bulk operations cannot be explained as a whole: they are only accepted when LCG is paused
+     * (e.g., during the initial propagation), where no explanation is needed.
+     * They are then decomposed into elementary operations.
+     */
+    private void checkLcgPaused(String method) {
+        if (getModel().getSolver().isLcgActive()) {
+            throw new UnsupportedOperationException(method);
+        }
     }
 
     @Override
     public boolean removeInterval(int from, int to, ICause cause) throws ContradictionException {
-        throw new UnsupportedOperationException("#removeInterval");
+        checkLcgPaused("#removeInterval");
+        if (from <= getLB()) {
+            return updateLowerBound(to + 1, cause, Reason.undef());
+        } else if (getUB() <= to) {
+            return updateUpperBound(from - 1, cause, Reason.undef());
+        }
+        boolean hasChanged = false;
+        int value = this.nextValue(from - 1);
+        while (value <= to) {
+            hasChanged |= this.removeValue(value, cause, Reason.undef());
+            value = this.nextValue(value);
+        }
+        return hasChanged;
     }
 
 

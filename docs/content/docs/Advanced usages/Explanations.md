@@ -52,9 +52,14 @@ At runtime, check if LCG is enabled with:
 ```java
 Solver solver = model.getSolver();
 if (solver.isLCG()) {
-    // LCG is active
+    // LCG is enabled
 }
 ```
+`solver.isLcgActive()` tells whether LCG is enabled and not paused.
+LCG is paused during the initial propagation and during the look-ahead of `IntDomainBest`
+(each value is tried, then its deductions are undone).
+It can also be paused and resumed by hand, with `solver.deactivateLcg()` and `solver.reactivateLcg()`,
+for deductions that hold at root level or that are undone before search goes on.
 
 
 ### How to equip a propagator with explanations?
@@ -85,7 +90,11 @@ Z.updateUpperBound(6, this, r);
 
 The `Reason.r(...)` method creates a reason object based on the literals passed as arguments.
 In this case, the reason is based on the upper bound literals of $X$ and $Y$.
-The `lcg()` method returns `true` if the LCG framework is enabled.
+The `lcg()` method returns `true` if the LCG framework is enabled and active.
+Explanations of root-level deductions, or of deductions undone right away, are useless,
+so LCG is paused during the initial propagation and during the look-ahead of `IntDomainBest`:
+there, `lcg()` returns `false` and no explanation is computed, even if `solver.isLCG()` returns `true`.
+A propagator must thus test `lcg()`, and not `solver.isLCG()`, to decide whether to compute a reason.
 The `Reason.undef()` method creates an undefined reason object, which is used when the LCG framework is disabled.
 
 ### How to use literals?
@@ -115,6 +124,31 @@ In the example above, the explanation was written as an implication.
 But, any implication can be rewritten into a clause: 
 $$A \Rightarrow B \Leftrightarrow \neg A \lor B$$.
 If the premise $A$ is a conjunction of literals, like $A_1 \land A_2 \land \ldots \land A_n$, then $\neg A$ is a disjunction of the negation of each literal in $A$: $\neg A_1 \lor \neg A_2 \lor \ldots \lor \neg A_n$.
+
+### How to follow the conflict analysis?
+With LCG, all clauses, learnt ones included, are filtered by a single propagator: a search heuristic that scores
+the propagator in failure, like `domOverWDeg`, cannot tell which variables a conflict involves. To follow them, attach
+a listener to the SAT solver. It is notified of each SAT variable that the conflict analysis bumps (the variables of the
+learnt clause and those eliminated by resolution), then of the learnt clause. `MiniSat.variableOf(satVar)` gives the
+variable a SAT variable is a literal of, or `null` for a literal internal to the SAT solver.
+
+```java
+Model model = new Model(Settings.init().setLCG(true));
+// ... variables and constraints
+MiniSat sat = model.getSolver().getSat();
+Map<Variable, Double> activity = new HashMap<>();
+sat.addConflictAnalysisListener(satVar -> {
+    Variable v = sat.variableOf(satVar);
+    if (v != null) {
+        activity.merge(v, 1.0, Double::sum);
+    }
+});
+model.getSolver().solve();
+```
+
+The listener is attached to the SAT solver: it survives `Solver.reset()` and a new learner. Its default method
+`afterAnalysis(TIntList learntClause)` is called once per analysis, with the learnt clause (read only).
+Without any listener, the conflict analysis costs nothing more.
 
 ## LCG Configuration Settings
 

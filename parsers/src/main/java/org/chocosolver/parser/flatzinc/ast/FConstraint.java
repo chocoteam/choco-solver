@@ -1881,7 +1881,7 @@ public enum FConstraint {
             SetVar a = exps.get(0).setVarValue(model);
             SetVar b = exps.get(1).setVarValue(model);
             SetVar c = exps.get(2).setVarValue(model);
-            model.partition(new SetVar[]{c, b}, a).post();
+            postSetDifference(model, a, b, c);
 
         }
     },
@@ -2023,10 +2023,15 @@ public enum FConstraint {
             SetVar a = exps.get(0).setVarValue(model);
             SetVar b = exps.get(1).setVarValue(model);
             SetVar c = exps.get(2).setVarValue(model);
-            SetVar ab = model.setVar(model.generateName(), a.getLB().toArray(), a.getUB().toArray());
-            SetVar ba = model.setVar(model.generateName(), b.getLB().toArray(), b.getUB().toArray());
-            model.partition(new SetVar[]{ab, b}, a).post();
-            model.partition(new SetVar[]{ba, a}, b).post();
+            // c = (a minus b) union (b minus a)
+            SetVar ab = model.setVar(model.generateName(),
+                    Arrays.stream(a.getLB().toArray()).filter(v -> !b.getUB().contains(v)).toArray(),
+                    Arrays.stream(a.getUB().toArray()).filter(v -> !b.getLB().contains(v)).toArray());
+            SetVar ba = model.setVar(model.generateName(),
+                    Arrays.stream(b.getLB().toArray()).filter(v -> !a.getUB().contains(v)).toArray(),
+                    Arrays.stream(b.getUB().toArray()).filter(v -> !a.getLB().contains(v)).toArray());
+            postSetDifference(model, a, b, ab);
+            postSetDifference(model, b, a, ba);
             model.union(new SetVar[]{ab, ba}, c).post();
 
         }
@@ -2617,6 +2622,18 @@ public enum FConstraint {
     public static final String ADHOC_REIFICATION = "adhocReification";
 
     public abstract void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations);
+
+    /**
+     * Posts c = a minus b, where b is not necessarily a subset of a:
+     * c and (a inter b) partition a.
+     */
+    private static void postSetDifference(Model model, SetVar a, SetVar b, SetVar c) {
+        SetVar ab = model.setVar(model.generateName(),
+                Arrays.stream(a.getLB().toArray()).filter(v -> b.getLB().contains(v)).toArray(),
+                Arrays.stream(a.getUB().toArray()).filter(v -> b.getUB().contains(v)).toArray());
+        model.intersection(new SetVar[]{a, b}, ab).post();
+        model.partition(new SetVar[]{c, ab}, a).post();
+    }
 
     public int[][] matrixfy(int[] es, int d) {
         int d1 = es.length / d;

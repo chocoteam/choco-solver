@@ -290,7 +290,7 @@ public class PropagatorCumulative extends Propagator<IntVar> {
      * @throws ContradictionException when a filtering error is encountered
      */
     private void buildProfile() throws ContradictionException {
-        profile.buildProfile(tasks, heights, activeTasks);
+        profile.buildProfile(tasks, heights, activeTasks, lcg());
         int idxRectMaxHeight = 0;
         for (int j = 0; j < profile.size(); j++) {
             if (profile.getHeightRectangle(idxRectMaxHeight) < profile.getHeightRectangle(j)) {
@@ -801,7 +801,10 @@ public class PropagatorCumulative extends Propagator<IntVar> {
                 tasks[i].forceToBeOptional(this, this.r(heights[i].getLELit(heights[i].getLB() - 1), capacity.getGELit(capacity.getUB() + 1)));
             }
         } else if (tasks[i].mustBePerformed() && tasks[i].getMinDuration() > 0) {
-            final int durationLit = tasks[i].getDuration().getEQLit(0);
+            // [duration = 0] is false; a bounded duration has no equality literal with LCG,
+            // [duration <= 0] is false too since the minimum duration is positive
+            final IntVar duration = tasks[i].getDuration();
+            final int durationLit = duration.hasEnumeratedDomain() ? duration.getEQLit(0) : duration.getLELit(0);
             final Reason reasonHeight;
             final Reason reasonCapacity;
             if (tasks[i] instanceof OptionalTask) {

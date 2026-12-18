@@ -234,7 +234,7 @@ jobs:
           CENTRAL_USERNAME: ${{ secrets.OSS_SONATYPE_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.OSS_SONATYPE_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-        run: mvn -B -P centralDeploy javadoc:jar source:jar deploy -DskipTests central-publishing:publish
+        run: mvn -B -P centralDeploy javadoc:jar source:jar deploy -DskipTests
 
       - name: Push master, develop and the tag
         run: |
