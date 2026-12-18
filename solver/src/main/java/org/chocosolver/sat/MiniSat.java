@@ -412,7 +412,7 @@ public class MiniSat implements SatFactory {
      */
     public void addUnforgettableLearnt(TIntList ps) {
         assert ps.size() > 1 : "a learnt clause added at root needs two literals at least";
-        assert java.util.Arrays.stream(ps.toArray()).allMatch(l -> valueLit(l) == lUndef) : "literals must be unassigned";
+        assert Arrays.stream(ps.toArray()).allMatch(l -> valueLit(l) == lUndef) : "literals must be unassigned";
         ArrayClause cr = new ArrayClause(ps, true);
         learnts.add(cr);
         makeUnforgettable(cr);
