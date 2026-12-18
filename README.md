@@ -101,17 +101,10 @@ or directly from the [latest release](https://github.com/chocoteam/choco-solver/
 
 In the following, we distinguish two usages of Choco:
 
-- as a standalone library: the jar file includes all required dependencies,
-- as a library: the jar file excludes all dependencies.
-
-The name of the jar file terms the packaging:
-- `choco-solver-4.XX.Y-jar-with-dependencies.jar` or 
-- `choco-solver-4.XX.Y.jar`.
-- `choco-parsers-4.XX.Y-jar-with-dependencies.jar` or
-- `choco-parsers-4.XX.Y-light.jar` or
-- `choco-parsers-4.XX.Y.jar`.
-
-The `light` tagged jar file is a version of the `jar-with-dependencies` one with dependencies from this archive.
+- as a library, in a Maven (or Gradle) project: depend on `choco-solver`, and on `choco-parsers` to read instance files;
+  their dependencies are resolved by the build tool (see below),
+- as a standalone program, to solve FlatZinc, XCSP3, DIMACS or MPS instances: download `choco-solver-X.Y.Z-light.jar`
+  from the [latest release](https://github.com/chocoteam/choco-solver/releases/latest); it includes all required dependencies.
 
 A [Changelog file](./CHANGES.md) is maintained for each release.
 
