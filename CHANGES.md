@@ -68,6 +68,7 @@ See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 - Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
 - `times(X, Y, Z)`: fix the propagator used when the bounds of `X * Y` overflow an int (`PropTimesNaiveWithLong`); when `Z` excluded 0 and `Y` was strictly positive or strictly negative, `X` and `Y` were not filtered by division
 - `times(X, Y, Z)`: when the bounds of `X * Y` overflow an int, the entailment check computed the product with int arithmetic (e.g., `65536 * 65536 = 0` was satisfied), which lost solutions when the constraint was reified and misled the solution checker
+- `table(vars, tuples)`: `maxSizeInMBToUseCompactTable` is now a memory budget shared by all the compact-table propagators of a model (default 1,024 MB), computed exactly; beyond it, STR2+ is used. Models with many tables (e.g., AircraftAssemblyLine) no longer run out of memory
 
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
