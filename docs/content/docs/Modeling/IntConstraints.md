@@ -152,7 +152,7 @@ You can also use an array of variables as the second argument.
 ## Scheduling constraints
 
 Scheduling problems can be modelled using Task variables and scheduling constraints, such as cumulative, disjunctive, 
-intersect, alternative and span.  
+intersection, alternative and span.  
 A task represents the entity that should be scheduled, where it is unknown when the task starts and optionally how long it lasts.  
 The cumulative constraint limits the number of concurrent tasks.  
 The alternative and span constraints link a task to a set of optional tasks.  
@@ -165,13 +165,14 @@ A task needs a start `IntVar` and a duration `int`. The end is then a view of *s
 {{< example "modeling/IntConstraints" "task" >}}
 {{< /tabpane >}}
 
-Optionally an end `IntVar` can be supplied. A `Task` is also a propagator: *start + duration = end* only holds once the task is posted, or given to a scheduling constraint such as `cumulative`.
+Optionally an end `IntVar` can be supplied. A `Task` is also a propagator: *start + duration = end* always holds (it is 
+automatically posted at creation), except for OptionalTask that are not performed.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/IntConstraints" "taskEnd" >}}
 {{< /tabpane >}}
 
-A task can have an unknown duration. In this case create the task with 3 `IntVar`: start, varDuration and end, and post it to ensure *start + varDuration = end*.
+A task can have an unknown duration. In this case create the task with 3 `IntVar`: start, varDuration and end.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/IntConstraints" "taskVarDuration" >}}
@@ -212,7 +213,7 @@ The cumulative constraint does not enforce a specific order of tasks. Define add
 
 The disjunctive constraint ensures that there are no overlapping `Tasks` among a collection of tasks.
 Beware that the disjunctive constraint takes into account tasks with duration equal to 0.
-If you want to ignore such tasks, use the cumulative constraint with a capacity equal to 1 and heights variables equal to 1 for each task
+If you want to ignore such tasks, use the cumulative constraint with a capacity equal to 1 and heights variables equal to 1 for each task.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/IntConstraints" "disjunctive" >}}

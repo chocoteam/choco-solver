@@ -21,6 +21,12 @@ import org.testng.annotations.Test;
 
 import static org.chocosolver.solver.TestUtils.testBounds;
 
+/**
+ * <br/>
+ *
+ * @author Arthur Godet <arth.godet@gmail.com>
+ * @since 05/01/2024
+ */
 public class PropIntersectTest {
     @Test(groups = "1s", timeOut = 60000)
     public void testFilter() {
@@ -160,6 +166,32 @@ public class PropIntersectTest {
         }
     }
 
+    @Test(groups = "1s", timeOut = 60000)
+    public void testFilter6() {
+        Model model = new Model();
+        Task task1 = model.taskVar(10, 10, 0, 10, 10);
+        Task task2 = model.taskVar(6, 8, 5, 11, 13);
+        IntVar intersection = model.intVar(0, 20);
+        model.intersection(task1, task2, intersection).post();
+
+        Task task3 = model.taskVar(15, 15, 0, 15, 15);
+        Task task4 = model.taskVar(6, 8, 5, 11, 13);
+        IntVar intersection2 = model.intVar(0, 20);
+        model.intersection(task3, task4, intersection2).post();
+        try {
+            model.getSolver().propagate();
+            testBounds(task1, 10, 10, 10, 10);
+            testBounds(task2, 6, 8, 11, 13);
+            testBounds(intersection, 0, 0);
+
+            testBounds(task3, 15, 15, 15, 15);
+            testBounds(task4, 6, 8, 11, 13);
+            testBounds(intersection2, 0, 0);
+        } catch (ContradictionException ex) {
+            Assert.fail();
+        }
+    }
+
     @Test(groups = "1s", timeOut = 60000, dataProvider = "trueOrFalse", dataProviderClass = Providers.class)
     public void testSolve(boolean lcg) {
         Model model = lcg ? new Model(SettingsBuilder.dev().setLCG(true)) : new Model();
@@ -181,5 +213,33 @@ public class PropIntersectTest {
         }
         // 1080 if task1, task2 or both are not performed, and 60 solutions when both are performed
         Assert.assertEquals(model.getSolver().getSolutionCount(), 1140);
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "trueOrFalse", dataProviderClass = Providers.class)
+    public void testSolve2(boolean lcg) {
+        Model model = lcg ? new Model(SettingsBuilder.dev().setLCG(true)) : new Model();
+        IntVar start1 = model.intVar("start1", 0, 3);
+        IntVar duration1 = model.intVar("duration1", 0, 2);
+        BoolVar performed1 = model.boolVar("performed1");
+        OptionalTask task1 = model.taskVar(start1, duration1, performed1);
+        IntVar start2 = model.intVar("start2", 0, 3);
+        IntVar duration2 = model.intVar("duration2", 0, 2);
+        BoolVar performed2 = model.boolVar("performed2");
+        OptionalTask task2 = model.taskVar(start2, duration2, performed2);
+        IntVar intersection = model.intersection("intersection", task1, task2);
+        model.getSolver().setSearch(Search.inputOrderLBSearch(
+            task1.getPerformed(),
+            task2.getPerformed(),
+            task1.getStart(),
+            task1.getDuration(),
+            task2.getStart(),
+            task2.getDuration(),
+            intersection
+        ));
+        while (model.getSolver().solve()) {
+        }
+        // At least one not performed: 4 * 3 * 4 * 3 * 3 * 3 = 1296 solutions (task1.start * task1.duration * task2.start * task2.duration * (task1.notPerformed or task2.notPerformed) * intersection)
+        // Both performed: 4 * 3 * 4 * 3 = 144 solutions (task1.start * task1.duration * task2.start * task2.duration)
+        Assert.assertEquals(model.getSolver().getSolutionCount(), 1440);
     }
 }

@@ -792,8 +792,6 @@ public interface IDecompositionFactory extends ISelf<Model> {
      */
     default void intersectionDec(Task task1, Task task2, IntVar intersection) {
         ref().arithm(intersection, ">=", 0).post();
-        ref().arithm(intersection, "<=", task1.getDuration()).post();
-        ref().arithm(intersection, "<=", task2.getDuration()).post();
 
         IntVar s = ref().intVar(Math.min(task1.getEst(), task2.getEst()), Math.max(task1.getLst(), task2.getLst()));
         IntVar e = ref().intVar(Math.min(task1.getEct(), task2.getEct()), Math.max(task1.getLct(), task2.getLct()));
@@ -806,7 +804,11 @@ public interface IDecompositionFactory extends ISelf<Model> {
         ref().or(
             task1.getPerformed().not(),
             task2.getPerformed().not(),
-            max.eq(intersection).boolVar()
+            ref().and(
+                max.eq(intersection).boolVar(),
+                intersection.le(task1.getDuration()).boolVar(),
+                intersection.le(task2.getDuration()).boolVar()
+            ).reify()
         ).post();
     }
 }

@@ -19,6 +19,15 @@ import org.chocosolver.util.ESat;
 
 import static org.chocosolver.solver.constraints.nary.cumulative.SchedulingUtils.intersect;
 
+/**
+ * Disjunctive propagator for only two tasks. It ensures that: <ul>
+ *     <li>either the two tasks are in disjunction</li>
+ *     <li>either at least one of the tasks is not performed</li>
+ * </ul>
+ *
+ * @author Arthur Godet <arth.godet@gmail.com>
+ * @since 31/12/2023
+ */
 @Explained
 public class PropDisjunctiveTwoTasks extends Propagator<IntVar> {
     public static boolean filterDisjunction(Task before, Task after, ICause cause) throws ContradictionException {

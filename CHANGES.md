@@ -56,9 +56,9 @@ NEXT MILESTONE
   `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
   and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
 
-- Add the scheduling constraints `alternative` and `span`, which link a (optional) task to a set of optional tasks (#1280). With LCG, they are decomposed into clauses, since their propagators do not explain their filtering.
-- Add the scheduling constraints `disjunctive` and `intersection` (#1280).
-- `Task` and `OptionalTask` are automatically posted when created (#1280).
+- Add the scheduling constraints `alternative` and `span`, which link a (optional) task to a set of optional tasks (#1280). With LCG, they are decomposed, since their propagators do not explain their filtering.
+- Add the scheduling constraints `disjunctive` and `intersection` (#1280). With LCG, they are decomposed, since their propagators do not explain their filtering.
+- `Task` and `OptionalTask` are automatically posted when created (#1280) and `Task.post()` is not available anymore in the API.
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)

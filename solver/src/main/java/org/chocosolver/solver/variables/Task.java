@@ -118,11 +118,15 @@ public class Task extends Propagator<IntVar> {
      * @param e end variable
      */
     public Task(IntVar s, IntVar d, IntVar e) {
+        this(s, d, e, false);
+    }
+
+    private Task(IntVar s, IntVar d, IntVar e, boolean mirror) {
         super(new IntVar[]{s, d, e}, PropagatorPriority.TERNARY, false, false);
         start = s;
         duration = d;
         end = e;
-        if (shouldPassivate(s, d, e)) {
+        if (shouldPassivate(s, d, e) || mirror) { // if mirror is true, the relation is already posted by the true Task
             setActive();
             setPassive();
         }
@@ -346,7 +350,7 @@ public class Task extends Propagator<IntVar> {
     }
 
     public boolean removeAllDurationsBut(IntIterableBitSet durationDomain, ICause cause) throws ContradictionException {
-        if (duration.hasEnumeratedDomain() && duration.removeAllValuesBut(durationDomain, cause)) {
+        if (!lcg() && duration.hasEnumeratedDomain() && duration.removeAllValuesBut(durationDomain, cause)) {
             propagate();
             return true;
         } else {
@@ -443,7 +447,7 @@ public class Task extends Propagator<IntVar> {
 
     public Task getMirror() {
         if (mirror == null) {
-            mirror = new Task(end.neg().intVar(), duration, start.neg().intVar());
+            mirror = new Task(end.neg().intVar(), duration, start.neg().intVar(), true);
         }
         return mirror;
     }

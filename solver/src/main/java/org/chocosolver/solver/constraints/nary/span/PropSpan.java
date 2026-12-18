@@ -270,19 +270,17 @@ public class PropSpan extends Propagator<IntVar> {
         boolean perfEnd = false;
         int nbPerformed = 0;
         for (int i = 0; i < tasks.length; ++i) {
-            if (tasks[i].mayBePerformed()) {
+            if (tasks[i].mustBePerformed()) {
                 if (!performed) {
                     return ESat.FALSE;
                 }
-                if (tasks[i].mustBePerformed()) {
-                    boolean isSpanningOver = span.getEst() <= tasks[i].getEst() && tasks[i].getLct() <= span.getLct();
-                    if (!isSpanningOver) {
-                        return ESat.FALSE;
-                    }
-                    nbPerformed++;
-                    perfStart |= tasks[i].isStartInstantiatedTo(span.getEst());
-                    perfEnd |= tasks[i].isEndInstantiatedTo(span.getLct());
+                boolean isSpanningOver = span.getEst() <= tasks[i].getEst() && tasks[i].getLct() <= span.getLct();
+                if (!isSpanningOver) {
+                    return ESat.FALSE;
                 }
+                nbPerformed++;
+                perfStart |= tasks[i].isStartInstantiatedTo(span.getEst());
+                perfEnd |= tasks[i].isEndInstantiatedTo(span.getLct());
             }
         }
         return ESat.eval(!performed && varN.isInstantiatedTo(0) || perfStart && perfEnd && nbPerformed == varN.getValue());

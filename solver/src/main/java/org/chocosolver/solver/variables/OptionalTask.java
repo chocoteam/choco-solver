@@ -9,6 +9,7 @@ package org.chocosolver.solver.variables;
 import org.chocosolver.sat.Reason;
 import org.chocosolver.solver.ICause;
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.constraints.Explained;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.util.objects.setDataStructures.ISetIterator;
 import org.chocosolver.util.objects.setDataStructures.iterable.IntIterableBitSet;
@@ -20,6 +21,7 @@ import org.chocosolver.util.objects.setDataStructures.iterable.IntIterableBitSet
  * @author Arthur Godet
  * @since 25/11/2023
  */
+@Explained
 public class OptionalTask extends Task {
 
     //***********************************************************************************

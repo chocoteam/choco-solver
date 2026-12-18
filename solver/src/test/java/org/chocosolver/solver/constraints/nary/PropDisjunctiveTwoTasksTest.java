@@ -17,6 +17,12 @@ import org.testng.annotations.Test;
 
 import static org.chocosolver.solver.TestUtils.testBounds;
 
+/**
+ * <br/>
+ *
+ * @author Arthur Godet <arth.godet@gmail.com>
+ * @since 31/12/2023
+ */
 public class PropDisjunctiveTwoTasksTest {
     private static Task createTask(Model model, int slb, int sub, int dlb, int dub, boolean optional) {
         return model.taskVar(model.intVar(slb, sub), model.intVar(dlb, dub), optional);

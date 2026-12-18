@@ -29,6 +29,12 @@ import java.util.List;
 
 import static org.chocosolver.solver.TestUtils.testBounds;
 
+/**
+ * <br/>
+ *
+ * @author Arthur Godet <arth.godet@gmail.com>
+ * @since 31/12/2023
+ */
 public class DisjunctiveTest {
     private static void listPartRec(List<List<Task>> res, Task[] allTasks, List<Task> current, int remainingSize) {
         if (remainingSize == 0) {

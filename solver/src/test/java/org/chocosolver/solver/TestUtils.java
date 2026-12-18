@@ -16,6 +16,12 @@ import java.util.List;
 
 import static org.testng.Assert.assertEquals;
 
+/**
+ * <br/>
+ *
+ * @author Arthur Godet <arth.godet@gmail.com>
+ * @since 31/12/2023
+ */
 public class TestUtils {
     public static int[] getDomain(IntVar variable) {
         int[] values = new int[variable.getDomainSize()];

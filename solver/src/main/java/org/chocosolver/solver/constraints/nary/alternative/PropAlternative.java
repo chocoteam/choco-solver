@@ -63,10 +63,11 @@ public class PropAlternative extends Propagator<IntVar> {
                 this.mandatories.add(i);
             }
         }
-        ests = new int[varN.getUB()];
-        lcts = new int[varN.getUB()];
-        idxEsts = new int[varN.getUB()];
-        idxLcts = new int[varN.getUB()];
+        int size = Math.min(varN.getUB(), tasks.length);
+        ests = new int[size];
+        lcts = new int[size];
+        idxEsts = new int[size];
+        idxLcts = new int[size];
         durationDomain = new IntIterableBitSet();
     }
 

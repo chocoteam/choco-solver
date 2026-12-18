@@ -168,7 +168,7 @@ bound. Otherwise, the method returns `false` **without any error**.
 **How**, depending on the case:
 - **Accept bound consistency** and tighten bounds in cascade: while the current bound is unsupported,
   remove it. Do it at the end of the initial propagation **and** after every event, including events on the
-  bounded variable itself (see `PropEnumDomainChanneling#tightenBounds`, and rule 3.4).
+  bounded variable itself (see `PropEnumDomainChanneling#tightenBounds`, and rule 3.3).
 - **Create an enumerated copy** linked by equality when arc consistency is required (see `count` with
   a bounded `value`). Rule 1.2, option 2, then applies.
 - In every case, **document in the Javadoc** the consistency level reached for each domain type.

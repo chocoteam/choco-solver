@@ -86,7 +86,7 @@ public class PropIntersect extends Propagator<IntVar> {
             setPassive();
             return;
         }
-        if (intersection.getUB() == 0) {
+        if (intersection.getUB() == 0 && (task1.getMaxDuration() > 0 && task2.getMaxDuration() > 0)) {
             if (task1.getLst() < task2.getEct()) { // task1 before task2
                 filterDisjunction(task1, task2, this);
             } else if (task2.getLst() < task1.getEct()) { // task2 before task1
@@ -140,7 +140,7 @@ public class PropIntersect extends Propagator<IntVar> {
                     return ESat.FALSE;
                 }
             } else {
-                if (intersect(task1, task2)) {
+                if (task1.getMinDuration() != 0 && task2.getMinDuration() != 0 && intersect(task1, task2)) {
                     return ESat.FALSE;
                 }
             }

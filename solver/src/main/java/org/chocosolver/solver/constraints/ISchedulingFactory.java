@@ -86,17 +86,17 @@ public interface ISchedulingFactory extends ISelf<Model> {
         if (est == Integer.MAX_VALUE) { // either tasks.length == 0 or none of tasks may be performed
             return ref().taskVar(ref().intVar(0), ref().intVar(0), ref().boolVar(false));
         }
-        IntVar start = ref().intVar(est, lct - minDuration);
-        IntVar duration = ref().intVar(minDuration, maxDuration);
-        IntVar end = ref().intVar(est + minDuration, lct);
+        IntVar start = ref().intVar(ref().generateName("alternative_start_"), est, lct - minDuration);
+        IntVar duration = ref().intVar(ref().generateName("alternative_duration_"), minDuration, maxDuration);
+        IntVar end = ref().intVar(ref().generateName("alternative_end_"), est + minDuration, lct);
         Task alter;
         if (mustBePerformed) {
             alter = new Task(start, duration, end);
         } else {
-            alter = new OptionalTask(start, duration, end, ref().boolVar());
+            alter = new OptionalTask(start, duration, end, ref().boolVar(ref().generateName("alternative_performed_")));
         }
         if (allowSeveralTasks) {
-            IntVar varN = ref().intVar(0, tasks.length);
+            IntVar varN = ref().intVar(ref().generateName("alternative_n_"), 0, tasks.length);
             ref().alternative(alter, tasks, varN).post();
         } else {
             ref().alternative(alter, tasks).post();
@@ -115,7 +115,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
      * @return an alternative constraint
      */
     default Constraint alternative(Task alter, Task[] tasks) {
-        return alternative(alter, tasks, ref().intVar(0, 1));
+        return alternative(alter, tasks, ref().intVar(ref().generateName("alternative_n_"), 0, 1));
     }
 
     /**
@@ -133,8 +133,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         Task[] tasksForConstraint = tasksForConstraint(tasks);
         if (ref().getSolver().isLCG()) {
             if (ref().getSettings().warnUser()) {
-                ref().getSolver().log().white().println(
-                        "Warning: alternative constraint is turned into clauses (due to LCG).");
+                ref().getSolver().log().white().println("Warning: alternative constraint is decomposed (due to LCG).");
             }
             ref().alternativeDec(alter, tasksForConstraint, varN);
             return ref().voidConstraint();
@@ -318,8 +317,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
             return disjunctive(tasksForConstraint[0], tasksForConstraint[1]);
         } else if (ref().getSolver().isLCG()) {
             if (ref().getSettings().warnUser()) {
-                ref().getSolver().log().white().println(
-                    "Warning: disjunctive constraint is turned into clauses (due to LCG).");
+                ref().getSolver().log().white().println("Warning: disjunctive constraint is decomposed (due to LCG).");
             }
             ref().disjunctiveDec(tasksForConstraint, true);
             return ref().voidConstraint();
@@ -352,7 +350,11 @@ public interface ISchedulingFactory extends ISelf<Model> {
      * @return the intersection variable
      */
     default IntVar intersection(final Task task1, final Task task2) {
-        final IntVar intersection = ref().intVar(0, Math.min(task1.getMaxDuration(), task2.getMaxDuration()));
+        final IntVar intersection = ref().intVar(
+            ref().generateName("intersection_"),
+            0,
+            Math.min(task1.getMaxDuration(), task2.getMaxDuration())
+        );
         intersection(task1, task2, intersection).post();
         return intersection;
     }
@@ -391,8 +393,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
     default Constraint intersection(final Task task1, final Task task2, final IntVar intersection) {
         if (ref().getSolver().isLCG()) {
             if (ref().getSettings().warnUser()) {
-                ref().getSolver().log().white().println(
-                    "Warning: intersection constraint is turned into clauses (due to LCG).");
+                ref().getSolver().log().white().println("Warning: intersection constraint is decomposed (due to LCG).");
             }
             ref().intersectionDec(task1, task2, intersection);
             return ref().voidConstraint();
@@ -571,14 +572,14 @@ public interface ISchedulingFactory extends ISelf<Model> {
         if (est == Integer.MAX_VALUE) { // either tasks.length == 0 or none of tasks may be performed
             return ref().taskVar(ref().intVar(0), ref().intVar(0), ref().boolVar(false));
         }
-        IntVar start = ref().intVar(est, lct);
-        IntVar duration = ref().intVar(0, lct - est);
-        IntVar end = ref().intVar(est, lct);
+        IntVar start = ref().intVar(ref().generateName("span_start_"), est, lct);
+        IntVar duration = ref().intVar(ref().generateName("span_duration_"), 0, lct - est);
+        IntVar end = ref().intVar(ref().generateName("span_end_"), est, lct);
         Task span;
         if (mustBePerformed) {
             span = new Task(start, duration, end);
         } else {
-            span = new OptionalTask(start, duration, end, ref().boolVar());
+            span = new OptionalTask(start, duration, end, ref().boolVar(ref().generateName("span_performed_")));
         }
         ref().span(span, tasks).post();
         return span;
@@ -595,8 +596,8 @@ public interface ISchedulingFactory extends ISelf<Model> {
      * @return a span constraint
      */
     default Constraint span(Task span, Task[] tasks) {
-        Task[] tasksConstraint = Arrays.stream(tasks).filter(Task::mayBePerformed).toArray(Task[]::new);
-        return span(span, tasksConstraint, ref().intVar(0, tasksConstraint.length));
+        Task[] tasksConstraint = tasksForConstraint(tasks);
+        return span(span, tasksConstraint, ref().intVar(ref().generateName("span_n_"), 0, tasksConstraint.length));
     }
 
     /**
@@ -614,8 +615,7 @@ public interface ISchedulingFactory extends ISelf<Model> {
         Task[] tasksForConstraint = tasksForConstraint(tasks);
         if (ref().getSolver().isLCG()) {
             if (ref().getSettings().warnUser()) {
-                ref().getSolver().log().white().println(
-                        "Warning: span constraint is turned into clauses (due to LCG).");
+                ref().getSolver().log().white().println("Warning: span constraint is decomposed (due to LCG).");
             }
             ref().spanDec(span, tasksForConstraint, varN);
             return ref().voidConstraint();
