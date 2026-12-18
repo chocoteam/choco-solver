@@ -46,7 +46,8 @@ In **Actions > Release > Run workflow**, on the `develop` branch:
      in the pom): if the deployment fails, nothing has been pushed;
    - pushes `master`, `develop` and the tag `vX.Y.Z` at once;
    - creates the GitHub release, with the section of CHANGES.md as notes;
-   - closes the milestone.
+   - closes the milestone;
+   - attaches the light jar of the parsers (`choco-solver-X.Y.Z-light.jar`) to the GitHub release.
 
    If `master` or `develop` moved in between, the job stops: run the workflow again.
 

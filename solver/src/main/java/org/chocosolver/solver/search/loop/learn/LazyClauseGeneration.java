@@ -74,6 +74,20 @@ public class LazyClauseGeneration implements Learn {
      * A temporary storage for learnt clauses.
      */
     private final SortableIntArrayList learnt_clause;
+    /**
+     * In satisfaction, the clause excluding the last solution has been analyzed but not added yet:
+     * if a restart follows the solution, it is added at the root node by {@link #onRestart()}.
+     */
+    private boolean pendingSolution;
+    /**
+     * In satisfaction, a solution was found at the root node, with no decision: there is no other solution.
+     */
+    private boolean rootSolution;
+    /**
+     * Unit clauses learnt from solutions. They are assigned at the root level, which a restart undoes:
+     * {@link #onRestart()} assigns them again.
+     */
+    private final TIntArrayList solutionUnits = new TIntArrayList();
 
     public LazyClauseGeneration(Solver solver, MiniSat sat) {
         this.mSolver = solver;
@@ -89,6 +103,12 @@ public class LazyClauseGeneration implements Learn {
 
     @Override
     public void init() {
+        // the counters of the solver are set to 0 when it is reset, before a new initial propagation
+        nbSolutions = mSolver.getSolutionCount();
+        nbRestarts = mSolver.getRestartCount();
+        pendingSolution = false;
+        rootSolution = false;
+        solutionUnits.resetQuick();
         mSat.setRootLevel();
     }
 
@@ -117,8 +137,12 @@ public class LazyClauseGeneration implements Learn {
                 if (onSolution && isSortLitsOnSolution) {
                     learnt_clause.quicksort(1, learnt_clause.size() - 1);
                 }
+                if (onSolution && learnt_clause.size() == 1) {
+                    solutionUnits.add(learnt_clause.getQuick(0));
+                }
                 mSat.addLearnt(learnt_clause, onSolution);
             }
+            pendingSolution = false;
         } else {
             nbRestarts = mSolver.getRestartCount();
         }
@@ -139,6 +163,14 @@ public class LazyClauseGeneration implements Learn {
         assert mSat.confl == MiniSat.C_Undef;
         if (!mSolver.getObjectiveManager().isOptimization()) {
             learnt_clause.resetQuick();
+            onSolution = true; // to indicate that we are learning on a solution, for #forget()
+            if (mSolver.getDecisionPath().size() <= 1) {
+                // solution at the root node: no decision to refute, so no other solution.
+                // The empty clause is not analyzed, the SAT solver stays at its root level.
+                rootSolution = true;
+                mSolver.setJumpTo(1);
+                return;
+            }
             if (extractFromVariablesOnSolution) {
                 extractFromVariables();
             } else {
@@ -147,13 +179,64 @@ public class LazyClauseGeneration implements Learn {
 
             mSat.confl = new ArrayClause(learnt_clause, false /*?*/);
             int backtrack_level = analyze(mSolver.getContradictionException().set(Cause.Sat, null, null), ON_SOLUTION);
-            onSolution = true; // to indicate that we are learning on a solution, for #forget()
+            pendingSolution = true;
             int upto = mSolver.getEnvironment().getWorldIndex() - backtrack_level;
             if (upto > 1) {
                 mSolver.getMeasures().incBackjumpCount();
             }
             mSolver.setJumpTo(upto);
         } // else always restart on a solution, managed in Solver
+    }
+
+    /**
+     * In satisfaction, a restart may follow a solution ({@link Solver#setRestartOnSolutions()}):
+     * the clause excluding the solution, analyzed by {@link #record()}, is then added here, at the root node.
+     * The unit clauses learnt from solutions are assigned again, since the restart undid them.
+     *
+     * @throws ContradictionException if no other solution exists
+     */
+    @Override
+    public void onRestart() throws ContradictionException {
+        assert mSat.trailMarker() == mSat.getRootLevel();
+        if (rootSolution) {
+            mSolver.throwsException(Cause.Sat, null, "no solution left after a solution at the root node");
+        }
+        for (int k = 0; k < solutionUnits.size(); k++) {
+            enqueueAtRoot(solutionUnits.getQuick(k));
+        }
+        if (pendingSolution) {
+            pendingSolution = false;
+            // none of the literals was assigned below the root level when the clause was learnt,
+            // but literals may be true or false at the root level since then
+            int j = 0;
+            for (int k = 0; k < learnt_clause.size(); k++) {
+                int lit = learnt_clause.getQuick(k);
+                int val = mSat.valueLit(lit);
+                if (val == MiniSat.lTrue) {
+                    return; // already satisfied for the rest of the search
+                } else if (val == MiniSat.lUndef) {
+                    learnt_clause.setQuick(j++, lit);
+                }
+            }
+            learnt_clause.remove(j, learnt_clause.size() - j);
+            if (learnt_clause.size() == 1) {
+                solutionUnits.add(learnt_clause.getQuick(0));
+                enqueueAtRoot(learnt_clause.getQuick(0));
+            } else if (learnt_clause.isEmpty()) {
+                mSolver.throwsException(Cause.Sat, null, "no solution left");
+            } else {
+                mSat.addUnforgettableLearnt(learnt_clause);
+            }
+        }
+    }
+
+    private void enqueueAtRoot(int lit) throws ContradictionException {
+        int val = mSat.valueLit(lit);
+        if (val == MiniSat.lFalse) {
+            mSolver.throwsException(Cause.Sat, null, "no solution left");
+        } else if (val == MiniSat.lUndef) {
+            mSat.uncheckedEnqueue(lit);
+        }
     }
 
     private void extractFromVariables() {

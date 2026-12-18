@@ -70,6 +70,13 @@ public class UnCArExpression implements ArExpression {
         return op;
     }
 
+    /**
+     * @return the constant this expression relies on
+     */
+    public int getConstant() {
+        return e2;
+    }
+
     @Override
     public IntVar intVar() {
         if (me == null) {

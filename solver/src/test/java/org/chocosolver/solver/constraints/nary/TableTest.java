@@ -17,6 +17,7 @@ import org.chocosolver.solver.constraints.extension.Tuples;
 import org.chocosolver.solver.constraints.extension.TuplesFactory;
 import org.chocosolver.solver.constraints.extension.hybrid.HybridTuples;
 import org.chocosolver.solver.constraints.extension.hybrid.ISupportable;
+import org.chocosolver.solver.constraints.extension.nary.PropCompactTable;
 import org.chocosolver.solver.constraints.extension.nary.PropCompactTableNeg;
 import org.chocosolver.solver.constraints.extension.nary.TuplesLargeTable;
 import org.chocosolver.solver.constraints.extension.nary.TuplesTable;
@@ -1028,6 +1029,58 @@ public class TableTest {
             out.printf("%d - %d - %d\n", x.getValue(), y.getValue(), z.getValue());
         }
         Assert.assertEquals(model.getSolver().getSolutionCount(), n+1);
+    }
+
+    private static Tuples randomTuples(int nbTuples, int arity, int ub, boolean feasible) {
+        Random rnd = new Random(0);
+        Tuples tuples = new Tuples(feasible);
+        for (int t = 0; t < nbTuples; t++) {
+            int[] tuple = new int[arity];
+            for (int i = 0; i < arity; i++) {
+                tuple[i] = rnd.nextInt(ub + 1);
+            }
+            tuples.add(tuple);
+        }
+        return tuples;
+    }
+
+    @Test(groups = "1s")
+    public void testCompactTableMemoryBudget() {
+        // each table weighs about 3.8 MB in compact-table
+        Model model = new Model(SettingsBuilder.init().setMaxSizeInMBToUseCompactTable(5));
+        IntVar[] x = model.intVarArray("x", 6, 0, 999);
+        Constraint c1 = model.table(new IntVar[]{x[0], x[1], x[2]}, randomTuples(10_000, 3, 999, true));
+        Constraint c2 = model.table(new IntVar[]{x[3], x[4], x[5]}, randomTuples(10_000, 3, 999, true));
+        Assert.assertEquals(c1.getPropagator(0).getClass().getSimpleName(), "PropCompactTable");
+        Assert.assertEquals(c2.getPropagator(0).getClass().getSimpleName(), "PropTableStr2");
+        // small tables still fit in the remaining budget, binary ones included
+        Constraint c4 = model.table(new IntVar[]{x[1], x[2], x[5]}, randomTuples(10, 3, 999, true));
+        Constraint c5 = model.table(x[0], x[5], randomTuples(10, 2, 999, true));
+        Assert.assertEquals(c4.getPropagator(0).getClass().getSimpleName(), "PropCompactTable");
+        Assert.assertEquals(c5.getPropagator(0).getClass().getSimpleName(), "PropCompactTable");
+        // forbidden tuples always use compact-table, even beyond the budget
+        Constraint c3 = model.table(new IntVar[]{x[0], x[3], x[4]}, randomTuples(10_000, 3, 999, false));
+        Assert.assertEquals(c3.getPropagator(0).getClass().getSimpleName(), "PropCompactTableNeg");
+    }
+
+    @Test(groups = "1s")
+    public void testCompactTableMemoryNoBudget() {
+        Model model = new Model(SettingsBuilder.init().setMaxSizeInMBToUseCompactTable(-1));
+        IntVar[] x = model.intVarArray("x", 3, 0, 9);
+        Constraint c1 = model.table(x, randomTuples(10, 3, 9, true));
+        Constraint c2 = model.table(x[0], x[1], randomTuples(10, 2, 9, true));
+        Assert.assertEquals(c1.getPropagator(0).getClass().getSimpleName(), "PropTableStr2");
+        Assert.assertEquals(c2.getPropagator(0).getClass().getSimpleName(), "PropTableStr2");
+    }
+
+    @Test(groups = "1s")
+    public void testCompactTableMemoryEstimation() {
+        Model model = new Model();
+        IntVar[] x = model.intVarArray("x", 3, 0, 999);
+        Tuples tuples = randomTuples(10_000, 3, 999, true);
+        long nWords = (10_000 + 63) / 64;
+        long expected = nWords * 44 + 3 * (1000 * (16 + 8 * nWords) + 4 * 1000);
+        Assert.assertEquals(PropCompactTable.estimateMemory(x, tuples), expected);
     }
 
 }
