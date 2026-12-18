@@ -8,28 +8,10 @@ NEXT MILESTONE
 ---------------------
 
 ### Major features:
-- LCG: explanations are no longer computed where they are useless: during the initial propagation, and during the look-ahead of `IntDomainBest` (each value is tried, then the deductions are undone).
-  Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
-  LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
+#### Constraints and modeling
 - `ifThen(BoolVar, Constraint)` (and so `ifThen(Constraint, Constraint)` and `ifThenElse`) half-reifies the constraint with `Constraint.impliedBy` instead of fully reifying it:
   no boolean variable is created and the opposite of the constraint is no longer propagated (same filtering, fewer variables and propagators).
   A constraint already reified is still linked to its boolean, and `ifThen` no longer fails when such a constraint is given with an instantiated `ifVar`
-- LCG: constraints whose clauses or explanations use equality literals accept bounded integer variables, which provide none
-  (`UnsupportedOperationException: IntVarLazyLit does not support this type of literal`): `table` and `element` (turned into clauses),
-  `element` over variables, `inverseChanneling` and `intValuePrecedeChain` channel an enumerated copy of the bounded variables
-  (for `table` and `element`, restricted to the values of the tuples);
-  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals (#1286)
-- An affine view `a.x + b` (`|a| > 1`, e.g. `model.mul(x, 2)`) over a bounded variable no longer claims an enumerated domain, with or without LCG:
-  a value between the bounds of the view could not be removed (`removeValue` ignored it), and propagators that relied on the removal
-  could accept a wrong solution (e.g. `notMember(model.intView(2, x, 1), new int[]{1, 5})` accepted 5).
-  `notMember` over a bounded variable with holes (such a view) no longer becomes passive while a forbidden value remains
-- LCG: `intVar(name, lb, ub)` (and the arrays and matrices built the same way) creates a bounded domain from 1,000 values, instead of 65,536:
-  an enumerated domain creates about two SAT literals per value as soon as it is created, a bounded one creates its literals lazily.
-  Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
-  (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
-  Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
-- LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
-  no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
 - `scalar` (and `sum`) divide the coefficients by their gcd when posted, and round the constant accordingly
   (e.g., `2.x + 2.y <= 31` is `x + y <= 15`; `3.x + 6.y = 10` is the false constraint, `3.x + 6.y != 10` the true one).
   A large sum is decomposed after this normalization, constants and duplicate variables being folded first;
@@ -37,6 +19,73 @@ NEXT MILESTONE
   With LCG, a linear equality is no longer turned into a table (that is, into clauses): `PropScalar` is explained.
   Posting `2.b1 + ... + 2.b156 <= 30` over booleans with LCG and table substitution created 1,376,736 clauses (256 MB), it now creates none;
   a reified linear equality no longer fails with LCG and table substitution ("Cannot reify a constraint without propagator")
+- Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
+  the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
+  with a constant factor, `times` returns an affine view
+- Add `OnPostDecompositionConstraint`: a constraint replaced by an equivalent decomposition (clauses, other constraints)
+  when it is posted permanently before the resolution starts, and filtered by its propagators otherwise (reified,
+  posted temporarily or during the resolution). Unlike constraints decomposed when created, it is reifiable and has no effect
+  until it is posted. Adds `Constraint.isDecomposed()`
+- `max(IntVar, IntVar[])` and `min(IntVar, IntVar[])` ignore the variables that cannot be the maximum (resp. minimum),
+  e.g., a variable whose upper bound is at most the lower bound of another one (`MinMaxPresolve`).
+  `max(String, IntVar[])` and `min(String, IntVar...)` do the same and give the result variable exact bounds;
+  when a single variable remains, it is returned instead of a new variable.
+  `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
+  and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
+- Add `scalar(Variable[], double[], String, double, double epsilon)`, with an explicit tolerance, and `scalar(IntVar[], double[], String, RealVar)`, whose result is a real variable
+- `table(vars, tuples)`: `maxSizeInMBToUseCompactTable` is now a memory budget shared by all the compact-table propagators of a model (default 1,024 MB), computed exactly; beyond it, STR2+ is used. Models with many tables (e.g., AircraftAssemblyLine) no longer run out of memory
+- Expressions: a logical expression over literals is posted as clauses, a comparison of linear expressions as a single `scalar`, and an expression over a single variable becomes a view or a reified membership, instead of intermediary variables or tables
+
+#### LCG
+- LCG: explanations are no longer computed where they are useless: during the initial propagation, and during the look-ahead of `IntDomainBest` (each value is tried, then the deductions are undone).
+  Add `Solver.isLcgActive()`, `Solver.deactivateLcg()` and `Solver.reactivateLcg()`; `Propagator.lcg()` now returns `Solver.isLcgActive()`.
+  LCG integer variables accept bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeInterval`) while LCG is paused
+- LCG: `intVar(name, lb, ub)` (and the arrays and matrices built the same way) creates a bounded domain from 1,000 values, instead of 65,536:
+  an enumerated domain creates about two SAT literals per value as soon as it is created, a bounded one creates its literals lazily.
+  Add `SettingsBuilder.setEnumeratedDomainSizeThresholdWithLcg(int)` / `Settings.getEnumeratedDomainSizeThresholdWithLcg()`
+  (`--enumeratedDomainSizeThresholdWithLcg`, `-edstlcg`); set it to 65,536 to get the former behavior.
+  Variables whose domain type is explicit (`intVar(name, lb, ub, bounded)`, `intVar(name, values)`) are not affected
+- With LCG, `max` and `min` (`IntVar` and `BoolVar` variants) over Boolean arguments and target (Boolean variables, negations,
+  constants 0/1, integer variables of domain {0, 1}) are `OnPostDecompositionConstraint`s turned into clauses
+  (`target = or(vars)`, `target = and(vars)`) when posted. The `BoolVar` variants with more than two arguments were formerly
+  turned into clauses when created; they are now reifiable and have no effect until they are posted
+- LCG: add `MiniSat.ConflictAnalysisListener`, attached with `MiniSat.addConflictAnalysisListener` (and removed with
+  `removeConflictAnalysisListener`): it is notified of each SAT variable bumped by the conflict analysis (`onVarBump`)
+  and of each learnt clause (`afterAnalysis`), for instance to follow the VSIDS activity of the variables from a variable
+  selector. Listeners survive `Solver.reset()` and a new learner, and cost nothing when there is none.
+  Add `MiniSat.variableOf(int)`, the variable a SAT variable is a literal of (`null` for a literal internal to the SAT solver).
+  The literals that replace unreliable ones in a learnt clause are now bumped as well
+
+### Deprecated API (to be removed in next release):
+
+### Other closed issues and pull requests:
+See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
+
+#### Constraints
+- An affine view `a.x + b` (`|a| > 1`, e.g. `model.mul(x, 2)`) over a bounded variable no longer claims an enumerated domain, with or without LCG:
+  a value between the bounds of the view could not be removed (`removeValue` ignored it), and propagators that relied on the removal
+  could accept a wrong solution (e.g. `notMember(model.intView(2, x, 1), new int[]{1, 5})` accepted 5).
+  `notMember` over a bounded variable with holes (such a view) no longer becomes passive while a forbidden value remains
+- `scalar(Variable[], double[], String, double)`: linear constraint with double coefficients, without Ibex, rewritten. It is now satisfied up to a tolerance (0 when a `RealVar` is involved, the precision of the model otherwise) and filters with outward rounding, applied to inexact operations only (on exact data, e.g., integer coefficients, the bounds are exact); it previously lost solutions as soon as a coefficient was not exactly representable (e.g., `0.1 * x + 0.2 * y = 0.3` had no solution). Only `"="`, `"<="` and `">="` are accepted, other operators were silently handled as `"="` and now throw a `SolverException`, as a NaN bound does. An empty sum is 0: the constraint is then either true or false
+- `times(X, Y, Z)`: fix the propagator used when the bounds of `X * Y` overflow an int (`PropTimesNaiveWithLong`); when `Z` excluded 0 and `Y` was strictly positive or strictly negative, `X` and `Y` were not filtered by division
+- `times(X, Y, Z)`: when the bounds of `X * Y` overflow an int, the entailment check computed the product with int arithmetic (e.g., `65536 * 65536 = 0` was satisfied), which lost solutions when the constraint was reified and misled the solution checker
+- Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
+- `intValuePrecedeChain`: no longer accepts invalid solutions when a variable has a bounded domain that strictly contains T (#1303)
+
+#### Search
+- Fix the restarts of a resolution after `Solver.reset()` (e.g., lexicographic optimization step by step): the cutoff
+  sequence went on from where the previous resolution stopped (after 38 geometrical restarts of factor 1.2, the first
+  cutoff was about 1,000 times larger), and with `resetCutoffOnSolution`, the sequence was not reset on a solution until
+  more solutions than in the previous resolution were found
+
+#### LCG
+- LCG: constraints whose clauses or explanations use equality literals accept bounded integer variables, which provide none
+  (`UnsupportedOperationException: IntVarLazyLit does not support this type of literal`): `table` and `element` (turned into clauses),
+  `element` over variables, `inverseChanneling` and `intValuePrecedeChain` channel an enumerated copy of the bounded variables
+  (for `table` and `element`, restricted to the values of the tuples);
+  `isEq`/`isNeq` use a reified constraint instead of a view; `div` and `cumulative` (bounded duration) explain with bound literals (#1286)
+- LCG: with table substitution, `pow`, `times` and `mod` accept a result with a bounded domain (e.g., `x * x` with `x` in [0, 42]
+  no longer fails with "Power constraint is not supported in LCG mode"); `pow` used the tuples of the square whatever the exponent
 - LCG: a satisfaction problem (no objective) solved with `Solver.setRestartOnSolutions()` enumerated the same solutions forever,
   and a solution found at the root node (no decision) left the SAT solver below its root level
   (`AssertionError` in `MiniSat.simplify` at the next restart). The clause excluding a solution, analyzed on the solution, is now
@@ -50,57 +99,15 @@ NEXT MILESTONE
   or a search that never ended. `reset()` now also cancels the SAT trail back to the root world (literals fixed by the previous search,
   including the unit clauses learnt at the root level), restores the consistency flag of the SAT solver, and resets the index of the
   unforgettable learnt clauses; the counters of `LazyClauseGeneration` are synchronized at each initial propagation
-- Add `IResultVariableFactory.times(String, IntVar, IntVar)` and `square(String, IntVar)`, used by `x.mul(y)` and `x.sqr()`: when the multiplication is turned into a table,
-  the result is created over the values that `x * y` (or `x * x`) reaches (with LCG, enumerated over these values only);
-  with a constant factor, `times` returns an affine view
-
-- Add `OnPostDecompositionConstraint`: a constraint replaced by an equivalent decomposition (clauses, other constraints)
-  when it is posted permanently before the resolution starts, and filtered by its propagators otherwise (reified,
-  posted temporarily or during the resolution). Unlike constraints decomposed when created, it is reifiable and has no effect
-  until it is posted. Adds `Constraint.isDecomposed()`
-- With LCG, `max` and `min` (`IntVar` and `BoolVar` variants) over Boolean arguments and target (Boolean variables, negations,
-  constants 0/1, integer variables of domain {0, 1}) are `OnPostDecompositionConstraint`s turned into clauses
-  (`target = or(vars)`, `target = and(vars)`) when posted. The `BoolVar` variants with more than two arguments were formerly
-  turned into clauses when created; they are now reifiable and have no effect until they are posted
-- `max(IntVar, IntVar[])` and `min(IntVar, IntVar[])` ignore the variables that cannot be the maximum (resp. minimum),
-  e.g., a variable whose upper bound is at most the lower bound of another one (`MinMaxPresolve`).
-  `max(String, IntVar[])` and `min(String, IntVar...)` do the same and give the result variable exact bounds;
-  when a single variable remains, it is returned instead of a new variable.
-  `max(IntVar, IntVar, IntVar)`, `min(IntVar, IntVar, IntVar)` and the `BoolVar` variants apply the same simplifications,
-  and min/max arithmetic expressions and the XCSP parser use `max(String, IntVar[])` / `min(String, IntVar...)`
-
-- LCG: add `MiniSat.ConflictAnalysisListener`, attached with `MiniSat.addConflictAnalysisListener` (and removed with
-  `removeConflictAnalysisListener`): it is notified of each SAT variable bumped by the conflict analysis (`onVarBump`)
-  and of each learnt clause (`afterAnalysis`), for instance to follow the VSIDS activity of the variables from a variable
-  selector. Listeners survive `Solver.reset()` and a new learner, and cost nothing when there is none.
-  Add `MiniSat.variableOf(int)`, the variable a SAT variable is a literal of (`null` for a literal internal to the SAT solver).
-  The literals that replace unreliable ones in a learnt clause are now bumped as well
-- `scalar(Variable[], double[], String, double)`: linear constraint with double coefficients, without Ibex, rewritten. It is now satisfied up to a tolerance (0 when a `RealVar` is involved, the precision of the model otherwise) and filters with outward rounding, applied to inexact operations only (on exact data, e.g., integer coefficients, the bounds are exact); it previously lost solutions as soon as a coefficient was not exactly representable (e.g., `0.1 * x + 0.2 * y = 0.3` had no solution). Only `"="`, `"<="` and `">="` are accepted, other operators were silently handled as `"="` and now throw a `SolverException`, as a NaN bound does. An empty sum is 0: the constraint is then either true or false
-- Add `scalar(Variable[], double[], String, double, double epsilon)`, with an explicit tolerance, and `scalar(IntVar[], double[], String, RealVar)`, whose result is a real variable
 
 #### Parsers
 - FlatZinc: fix `set_diff(a, b, c)` (#1304): it was posted as a partition of `a` into `c` and `b`, which also required `b` to be a subset of `a`, so every solution where `b` holds a value not in `a` was lost (and the model could be wrongly unsatisfiable)
 - FlatZinc: fix `set_symdiff(a, b, c)`: it was posted as two partitions which forced `a` and `b` to be equal, so `c` was always empty and every other solution was lost
 
-### Deprecated API (to be removed in next release):
-
-### Other closed issues and pull requests:
-See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
-
-- Fix the restarts of a resolution after `Solver.reset()` (e.g., lexicographic optimization step by step): the cutoff
-  sequence went on from where the previous resolution stopped (after 38 geometrical restarts of factor 1.2, the first
-  cutoff was about 1,000 times larger), and with `resetCutoffOnSolution`, the sequence was not reset on a solution until
-  more solutions than in the previous resolution were found
-- Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
-- `times(X, Y, Z)`: fix the propagator used when the bounds of `X * Y` overflow an int (`PropTimesNaiveWithLong`); when `Z` excluded 0 and `Y` was strictly positive or strictly negative, `X` and `Y` were not filtered by division
-- `times(X, Y, Z)`: when the bounds of `X * Y` overflow an int, the entailment check computed the product with int arithmetic (e.g., `65536 * 65536 = 0` was satisfied), which lost solutions when the constraint was reified and misled the solution checker
-- `table(vars, tuples)`: `maxSizeInMBToUseCompactTable` is now a memory budget shared by all the compact-table propagators of a model (default 1,024 MB), computed exactly; beyond it, STR2+ is used. Models with many tables (e.g., AircraftAssemblyLine) no longer run out of memory
-- Expressions: a logical expression over literals is posted as clauses, a comparison of linear expressions as a single `scalar`, and an expression over a single variable becomes a view or a reified membership, instead of intermediary variables or tables
-- `intValuePrecedeChain`: no longer accepts invalid solutions when a variable has a bounded domain that strictly contains T (#1303)
-
 #### Contributors to this release:
 - Charles Prud'homme <charles.prudhomme@imt-atlantique.fr>
 - Jean-Guillaume Fages <jg.fages@cosling.com>
+- anson lam <83041511+ansonlam23@users.noreply.github.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.4...v6.0.5
