@@ -891,12 +891,13 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         }
         searchMonitors.duringRestart();
         try {
+            L.onRestart();
             objectivemanager.postDynamicCut();
             mMeasures.incFixpointCount();
             doPropagate();
             action = extend;
         } catch (ContradictionException e) {
-            // trivial inconsistency is detected, due to the cut
+            // trivial inconsistency is detected, due to the cut or to what was learnt
             engine.flush();
             stop = true;
             canBeRepaired = false;
