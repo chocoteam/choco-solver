@@ -115,4 +115,37 @@ public class RealConstraintsExamples {
         }
         Assert.assertEquals(sum, 35, 21 * .1);
     }
+
+    @Test(groups = "1s")
+    public void scalarTolerance() {
+        Model model = new Model();
+        // tag::scalarTolerance[]
+        IntVar x = model.intVar("x", 0, 5);
+        IntVar y = model.intVar("y", 0, 5);
+        // 0.1 * x + 0.2 * y = 0.3, with the default tolerance (the precision of the model)
+        model.scalar(new IntVar[]{x, y}, new double[]{.1, .2}, "=", .3).post();
+        // 0.3 * x <= 1, with a tolerance of 0.1 (x = 4 is accepted)
+        model.scalar(new IntVar[]{x}, new double[]{.3}, "<=", 1., .1).post();
+        // end::scalarTolerance[]
+        // (x, y) in {(1, 1), (3, 0)}
+        Assert.assertEquals(model.getSolver().findAllSolutions().size(), 2);
+    }
+
+    @Test(groups = "1s")
+    public void scalarResult() {
+        Model model = new Model();
+        // tag::scalarResult[]
+        IntVar[] q = model.intVarArray("q", 3, 0, 10);
+        double[] prices = {1.25, 2.4, 0.15};
+        RealVar cost = model.realVar("cost", 0., 100., 1e-6);
+        // cost = 1.25 * q[0] + 2.4 * q[1] + 0.15 * q[2]
+        model.scalar(q, prices, "=", cost).post();
+        // end::scalarResult[]
+        model.arithm(q[0], "=", 2).post();
+        model.arithm(q[1], "=", 1).post();
+        model.arithm(q[2], "=", 3).post();
+        Assert.assertTrue(model.getSolver().solve());
+        Assert.assertEquals(cost.getLB(), 5.35, 1e-9);
+        Assert.assertEquals(cost.getUB(), 5.35, 1e-9);
+    }
 }

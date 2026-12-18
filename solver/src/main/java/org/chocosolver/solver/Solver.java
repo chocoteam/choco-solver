@@ -168,6 +168,12 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
     private int rootWorldIndex = 0;
 
     /**
+     * With LCG, whether the SAT solver was consistent when the search started: an exhausted search may learn
+     * a conflict at the root level, which {@link #reset()} forgets with the learnt clauses.
+     */
+    private boolean satOkBeforeSearch = true;
+
+    /**
      * Index of the world where the search starts, after initialization.
      */
     private int searchWorldIndex = 0;
@@ -403,6 +409,9 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         try {
             mMeasures.incFixpointCount();
             // check sat
+            if (isLCG()) {
+                satOkBeforeSearch = getSat().ok_;
+            }
             if (isLCG() && !getSat().ok_) {
                 this.throwsException(Cause.Sat, null, null);
             }
@@ -771,7 +780,11 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         dpath.synchronize();
         objectivemanager.resetBestBounds();
         if (isLCG()) {
+            // the SAT trail follows the worlds: forget the literals fixed since the search started, including
+            // the unit clauses learnt at the root level, whose reasons are deleted with the learnt clauses
+            mSat.cancelUntil(mModel.getEnvironment().getWorldIndex());
             mSat.deleteAllLearnedClauses();
+            mSat.ok_ = satOkBeforeSearch;
         } else if (mModel.getHook(Model.MINISAT_HOOK_NAME) != null) {
             mModel.getMinisat().getPropSat().reset();
         }
@@ -878,12 +891,13 @@ public final class Solver implements ISolver, IMeasures, IOutputFactory {
         }
         searchMonitors.duringRestart();
         try {
+            L.onRestart();
             objectivemanager.postDynamicCut();
             mMeasures.incFixpointCount();
             doPropagate();
             action = extend;
         } catch (ContradictionException e) {
-            // trivial inconsistency is detected, due to the cut
+            // trivial inconsistency is detected, due to the cut or to what was learnt
             engine.flush();
             stop = true;
             canBeRepaired = false;
