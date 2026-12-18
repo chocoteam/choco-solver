@@ -6,15 +6,18 @@
  */
 package org.chocosolver.sat;
 
+import gnu.trove.TCollections;
 import gnu.trove.list.TIntList;
 import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.stack.TIntStack;
 import gnu.trove.stack.array.TIntArrayStack;
+import org.chocosolver.solver.variables.Variable;
 import org.chocosolver.solver.variables.impl.LitVar;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Objects;
 
 /**
  * <p>A MiniSat solver.</p>
@@ -136,6 +139,11 @@ public class MiniSat implements SatFactory {
     int propagations;
     final ArrayList<VarData> vardata = new ArrayList<>();
     final ArrayList<ChannelInfo> cinfo = new ArrayList<>();
+    private static final ConflictAnalysisListener[] NO_LISTENER = new ConflictAnalysisListener[0];
+    /**
+     * Listeners of the conflict analysis, see {@link #addConflictAnalysisListener(ConflictAnalysisListener)}.
+     */
+    private ConflictAnalysisListener[] analysisListeners = NO_LISTENER;
     private int max_literals;
     private int tot_literals;
     private int clauses_literals;
@@ -822,7 +830,14 @@ public class MiniSat implements SatFactory {
         tot_literals += out_learnt.size();
 
         // Find correct backtrack level:
-        return getBacktrackLevel(out_learnt);
+        int btLevel = getBacktrackLevel(out_learnt);
+        if (analysisListeners.length > 0) {
+            TIntList learnt = TCollections.unmodifiableList(out_learnt);
+            for (ConflictAnalysisListener l : analysisListeners) {
+                l.afterAnalysis(learnt);
+            }
+        }
+        return btLevel;
     }
 
     private void analyseConflict(Clause confl, TIntList out_learnt, int p) {
@@ -874,7 +889,7 @@ public class MiniSat implements SatFactory {
         if (vardata.get(var_p).mark != analysisRound) {
             if (DEBUG > 1) System.out.printf("mark %d\n", var_p);
             vardata.get(var_p).mark = analysisRound;
-                varBumpActivity(var_p);
+                bump(var_p);
                 if (level(var_p) >= trailMarker()) {
                     if (DEBUG > 1) System.out.printf("path++ (%d -- %d >= %d)\n", pathC, level(var_p), trailMarker());
                     pathC++;
@@ -920,6 +935,7 @@ public class MiniSat implements SatFactory {
             int q = c._g(j);
             if (vardata.get(var(q)).mark != analysisRound) {
                 vardata.get(var(q)).mark = analysisRound;
+                bump(var(q));
                 out_learnt.add(q);
             }
         }
@@ -1244,6 +1260,93 @@ public class MiniSat implements SatFactory {
 
     void varBumpActivity(int v) {
         // empty
+    }
+
+    /**
+     * Bump the activity of a variable marked by the conflict analysis, and notify the listeners.
+     *
+     * @param v a variable
+     */
+    private void bump(int v) {
+        varBumpActivity(v);
+        if (analysisListeners.length > 0) {
+            for (ConflictAnalysisListener l : analysisListeners) {
+                l.onVarBump(v);
+            }
+        }
+    }
+
+    /**
+     * Listener of the conflict analysis ({@link #analyze(Clause, TIntArrayList)}), for instance to follow
+     * the activity of the variables (VSIDS) from a variable selector.
+     * <p>
+     * Listeners are attached to the SAT solver: they survive {@link org.chocosolver.solver.Solver#reset()}
+     * and the replacement of the learner. They are notified by any analysis: on a failure, and with LCG on a
+     * solution of a satisfaction problem; also by {@link MiniSatSolver}. A conflict at the root level is not analyzed,
+     * so it notifies nothing.
+     * </p>
+     */
+    public interface ConflictAnalysisListener {
+        /**
+         * Called once per SAT variable marked by the conflict analysis: the variables of the learnt clause
+         * (before and after its minimization) and those of the last decision level eliminated by resolution.
+         *
+         * @param satVar a SAT variable, see {@link #variableOf(int)}
+         */
+        void onVarBump(int satVar);
+
+        /**
+         * Called once at the end of each analysis, after the last {@link #onVarBump(int)}.
+         *
+         * @param learntClause the learnt clause, read only and only valid during the call;
+         *                     its first literal is the asserting one
+         */
+        default void afterAnalysis(TIntList learntClause) {
+        }
+    }
+
+    /**
+     * Add a listener of the conflict analysis.
+     * Without listener, the analysis costs nothing more.
+     *
+     * @param l a listener
+     */
+    public void addConflictAnalysisListener(ConflictAnalysisListener l) {
+        Objects.requireNonNull(l);
+        analysisListeners = Arrays.copyOf(analysisListeners, analysisListeners.length + 1);
+        analysisListeners[analysisListeners.length - 1] = l;
+    }
+
+    /**
+     * Remove a listener of the conflict analysis (the first occurrence, compared by identity).
+     *
+     * @param l a listener
+     * @return <i>true</i> if the listener was attached
+     */
+    public boolean removeConflictAnalysisListener(ConflictAnalysisListener l) {
+        for (int i = 0; i < analysisListeners.length; i++) {
+            if (analysisListeners[i] == l) {
+                ConflictAnalysisListener[] ls = new ConflictAnalysisListener[analysisListeners.length - 1];
+                System.arraycopy(analysisListeners, 0, ls, 0, i);
+                System.arraycopy(analysisListeners, i + 1, ls, i, ls.length - i);
+                analysisListeners = ls.length == 0 ? NO_LISTENER : ls;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param satVar a SAT variable
+     * @return the variable whose literal <i>satVar</i> is (e.g., <i>[x &le; 3]</i> for <i>x</i>),
+     * or <i>null</i> if <i>satVar</i> is internal to the SAT solver (no variable, as a literal created by a clause)
+     */
+    public Variable variableOf(int satVar) {
+        if (satVar < 0 || satVar >= cinfo.size()) {
+            return null;
+        }
+        ChannelInfo ci = cinfo.get(satVar);
+        return ci == null || !(ci.var instanceof Variable) ? null : (Variable) ci.var;
     }
 
 
