@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.declaration.*;
 import org.testng.Assert;
@@ -23,7 +22,7 @@ import java.io.IOException;
 public class ParTypeTest extends GrammarTest {
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Flatzinc4Parser fp = parser("bool");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DBool);
@@ -31,7 +30,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Flatzinc4Parser fp = parser("float");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DFloat);
@@ -39,7 +38,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test3() throws IOException, RecognitionException {
+    public void test3() throws IOException {
         Flatzinc4Parser fp = parser("int");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DInt);
@@ -47,7 +46,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test4() throws IOException, RecognitionException {
+    public void test4() throws IOException {
         Flatzinc4Parser fp = parser("set of int");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DSetOfInt);
@@ -55,7 +54,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test5() throws IOException, RecognitionException {
+    public void test5() throws IOException {
         Flatzinc4Parser fp = parser("array [1..2] of bool");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DArray);
@@ -65,7 +64,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test6() throws IOException, RecognitionException {
+    public void test6() throws IOException {
         Flatzinc4Parser fp = parser("array [1..2] of float");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DArray);
@@ -75,7 +74,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test7() throws IOException, RecognitionException {
+    public void test7() throws IOException {
         Flatzinc4Parser fp = parser("array [1..2] of int");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DArray);
@@ -85,7 +84,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test8() throws IOException, RecognitionException {
+    public void test8() throws IOException {
         Flatzinc4Parser fp = parser("array [1..2] of set of int");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DArray);
@@ -95,7 +94,7 @@ public class ParTypeTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test9() throws IOException, RecognitionException {
+    public void test9() throws IOException {
         Flatzinc4Parser fp = parser("array [1..4] of set of int: a = [1..2, 2..3, {1, 3}, 2..2];");
         Declaration d = fp.par_type().decl;
         Assert.assertTrue(d instanceof DArray);

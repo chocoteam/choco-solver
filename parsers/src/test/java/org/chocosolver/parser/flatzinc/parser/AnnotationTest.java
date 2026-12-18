@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.expression.EAnnotation;
 import org.testng.Assert;
@@ -23,7 +22,7 @@ import java.io.IOException;
 public class AnnotationTest extends GrammarTest {
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Flatzinc4Parser fp = parser("anAnnotation");
         EAnnotation d = fp.annotation().ann;
         Assert.assertEquals("anAnnotation", d.id.value);
@@ -31,7 +30,7 @@ public class AnnotationTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Flatzinc4Parser fp = parser("anAnnotation(true)");
         EAnnotation d = fp.annotation().ann;
         Assert.assertEquals("anAnnotation", d.id.value);
@@ -39,7 +38,7 @@ public class AnnotationTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test3() throws IOException, RecognitionException {
+    public void test3() throws IOException {
         Flatzinc4Parser fp = parser("anAnnotation(true, false)");
         EAnnotation d = fp.annotation().ann;
         Assert.assertEquals("anAnnotation", d.id.value);

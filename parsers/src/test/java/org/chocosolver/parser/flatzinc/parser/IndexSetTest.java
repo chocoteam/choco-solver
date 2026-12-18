@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.declaration.DInt;
 import org.chocosolver.parser.flatzinc.ast.declaration.DInt2;
@@ -25,7 +24,7 @@ import java.io.IOException;
 public class IndexSetTest extends GrammarTest {
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Flatzinc4Parser fp = parser("1..3");
         Declaration d = fp.index_set().decl;
         Assert.assertTrue(d instanceof DInt2);
@@ -34,7 +33,7 @@ public class IndexSetTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Flatzinc4Parser fp = parser("int");
         Declaration d = fp.index_set().decl;
         Assert.assertEquals(DInt.me, d);

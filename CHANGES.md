@@ -14,6 +14,11 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Parsers
+- `choco-parsers` depends on `antlr4-runtime` only, instead of the full ANTLR tool, and excludes JUnit and javax.json brought by `xcsp3-tools` (unused by its XCSP3 parser):
+  ICU4J, ST4, ANTLR 3, JUnit, hamcrest and javax.json are no longer transitive dependencies,
+  and `choco-parsers-*-jar-with-dependencies.jar` shrinks from 25.5 MB to 8.8 MB
+
 #### Contributors to this release:
 
 

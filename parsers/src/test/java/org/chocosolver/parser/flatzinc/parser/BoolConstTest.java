@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -22,12 +21,12 @@ public class BoolConstTest extends GrammarTest {
 
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Assert.assertTrue(parser("true").bool_const().value);
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Assert.assertFalse(parser("false").bool_const().value);
     }
 }
