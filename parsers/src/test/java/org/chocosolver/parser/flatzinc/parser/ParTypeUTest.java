@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.declaration.*;
 import org.testng.Assert;
@@ -23,7 +22,7 @@ import java.io.IOException;
 public class ParTypeUTest extends GrammarTest {
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Flatzinc4Parser fp = parser("bool");
         Declaration d = fp.par_type_u().decl;
         Assert.assertTrue(d instanceof DBool);
@@ -31,7 +30,7 @@ public class ParTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Flatzinc4Parser fp = parser("float");
         Declaration d = fp.par_type_u().decl;
         Assert.assertTrue(d instanceof DFloat);
@@ -39,7 +38,7 @@ public class ParTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test3() throws IOException, RecognitionException {
+    public void test3() throws IOException {
         Flatzinc4Parser fp = parser("int");
         Declaration d = fp.par_type_u().decl;
         Assert.assertTrue(d instanceof DInt);
@@ -47,7 +46,7 @@ public class ParTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test4() throws IOException, RecognitionException {
+    public void test4() throws IOException {
         Flatzinc4Parser fp = parser("set of int");
         Declaration d = fp.par_type_u().decl;
         Assert.assertTrue(d instanceof DSetOfInt);

@@ -8,11 +8,19 @@ NEXT MILESTONE
 ---------------------
 
 ### Major features:
+- **Breaking change**: the `jar-with-dependencies` jars of `choco-solver` and `choco-parsers` are no longer built nor published on Maven Central:
+  Maven users get the dependencies from the build tool, the others use `choco-solver-X.Y.Z-light.jar`, attached to each GitHub release.
+  A release weighs about 17 MB on Maven Central, instead of about 50 MB
 
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
+
+#### Parsers
+- `choco-parsers` depends on `antlr4-runtime` only, instead of the full ANTLR tool, and excludes JUnit and javax.json brought by `xcsp3-tools` (unused by its XCSP3 parser):
+  ICU4J, ST4, ANTLR 3, JUnit, hamcrest and javax.json are no longer transitive dependencies,
+  and `choco-solver-*-light.jar` loses 0.15 MB
 
 #### Contributors to this release:
 

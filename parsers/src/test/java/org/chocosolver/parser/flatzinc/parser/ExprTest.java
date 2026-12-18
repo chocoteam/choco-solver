@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.Datas;
 import org.chocosolver.parser.flatzinc.ast.expression.*;
@@ -25,7 +24,7 @@ import java.io.IOException;
 public class ExprTest extends GrammarTest {
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Flatzinc4Parser fp = parser("true");
         Expression d =fp.expr().exp;
         Assert.assertTrue(d instanceof EBool);
@@ -33,7 +32,7 @@ public class ExprTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Flatzinc4Parser fp = parser("false");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EBool);
@@ -41,7 +40,7 @@ public class ExprTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test3() throws IOException, RecognitionException {
+    public void test3() throws IOException {
         Flatzinc4Parser fp = parser("12");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EInt);
@@ -49,7 +48,7 @@ public class ExprTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test4() throws IOException, RecognitionException {
+    public void test4() throws IOException {
         Flatzinc4Parser fp = parser("-12");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EInt);
@@ -57,28 +56,28 @@ public class ExprTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test5() throws IOException, RecognitionException {
+    public void test5() throws IOException {
         Flatzinc4Parser fp = parser("1..3");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof ESetBounds);
     }
 
     @Test(groups = "1s")
-    public void test6() throws IOException, RecognitionException {
+    public void test6() throws IOException {
         Flatzinc4Parser fp = parser("{1,2,3}");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof ESetList);
     }
 
     @Test(groups = "1s")
-    public void test7() throws IOException, RecognitionException {
+    public void test7() throws IOException {
         Flatzinc4Parser fp = parser("a");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EIdentifier);
     }
 
     @Test(groups = "1s")
-    public void test8() throws IOException, RecognitionException {
+    public void test8() throws IOException {
         String[] _a = {"a","b"};
         Datas da = new Datas();
         da.register("a", _a);
@@ -88,7 +87,7 @@ public class ExprTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test9() throws IOException, RecognitionException {
+    public void test9() throws IOException {
         Flatzinc4Parser fp = parser("[]");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EArray);
@@ -96,14 +95,14 @@ public class ExprTest extends GrammarTest {
 
 
     @Test(groups = "1s")
-    public void test10() throws IOException, RecognitionException {
+    public void test10() throws IOException {
         Flatzinc4Parser fp = parser("[a,b]");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EArray);
     }
 
     @Test(groups = "1s")
-    public void test11() throws IOException, RecognitionException {
+    public void test11() throws IOException {
         Flatzinc4Parser fp = parser("\"toto\"");
         Expression d = fp.expr().exp;
         Assert.assertTrue(d instanceof EString);

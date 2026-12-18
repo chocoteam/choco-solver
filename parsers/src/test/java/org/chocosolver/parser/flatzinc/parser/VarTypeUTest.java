@@ -6,7 +6,6 @@
  */
 package org.chocosolver.parser.flatzinc.parser;
 
-import org.antlr.runtime.RecognitionException;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.declaration.*;
 import org.testng.Assert;
@@ -23,7 +22,7 @@ import java.io.IOException;
 public class VarTypeUTest extends GrammarTest {
 
     @Test(groups = "1s")
-    public void test1() throws IOException, RecognitionException {
+    public void test1() throws IOException {
         Flatzinc4Parser fp = parser("bool");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DBool);
@@ -31,7 +30,7 @@ public class VarTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test2() throws IOException, RecognitionException {
+    public void test2() throws IOException {
         Flatzinc4Parser fp = parser("float");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DFloat);
@@ -39,7 +38,7 @@ public class VarTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test3() throws IOException, RecognitionException {
+    public void test3() throws IOException {
         Flatzinc4Parser fp = parser("int");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DInt);
@@ -47,14 +46,14 @@ public class VarTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test4() throws IOException, RecognitionException {
+    public void test4() throws IOException {
         Flatzinc4Parser fp = parser("1..4");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DInt2);
     }
 
     @Test(groups = "1s")
-    public void test5() throws IOException, RecognitionException {
+    public void test5() throws IOException {
         Flatzinc4Parser fp = parser("{1,2,3}");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DManyInt);
@@ -62,7 +61,7 @@ public class VarTypeUTest extends GrammarTest {
 
 
     @Test(groups = "1s")
-    public void test6() throws IOException, RecognitionException {
+    public void test6() throws IOException {
         Flatzinc4Parser fp = parser("set of 1..4");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DSet);
@@ -70,7 +69,7 @@ public class VarTypeUTest extends GrammarTest {
     }
 
     @Test(groups = "1s")
-    public void test7() throws IOException, RecognitionException {
+    public void test7() throws IOException {
         Flatzinc4Parser fp = parser("set of {1,2,3}");
         Declaration d = fp.var_type_u().decl;
         Assert.assertTrue(d instanceof DSet);
