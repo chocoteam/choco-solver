@@ -168,7 +168,7 @@ bound. Otherwise, the method returns `false` **without any error**.
 **How**, depending on the case:
 - **Accept bound consistency** and tighten bounds in cascade: while the current bound is unsupported,
   remove it. Do it at the end of the initial propagation **and** after every event, including events on the
-  bounded variable itself (see `PropEnumDomainChanneling#tightenBounds`, and rule 3.4).
+  bounded variable itself (see `PropEnumDomainChanneling#tightenBounds`, and rule 3.3).
 - **Create an enumerated copy** linked by equality when arc consistency is required (see `count` with
   a bounded `value`). Rule 1.2, option 2, then applies.
 - In every case, **document in the Javadoc** the consistency level reached for each domain type.
@@ -208,14 +208,7 @@ Bulk operations (`updateBounds`, `removeValues`, `removeAllValuesBut`, `removeIn
 LCG variables (`IntVarEagerLit`, `IntVarLazyLit`) accept them only while LCG is paused, and throw an
 `UnsupportedOperationException` otherwise. Call them only in the `!lcg()` branch.
 
-### 3.2 `Task` is a propagator that no longer posts itself
-
-`new Task(s, d, e)` (or `model.taskVar(...)`) no longer enforces `s + d = e`. Call `task.post()`,
-or pass the task to a constraint that includes its non-passive propagators (`cumulative`).
-
-**Ref.** commits `7919af5bd`, `ebad6b9b9`.
-
-### 3.3 LCG: bounded domains provide no equality literals
+### 3.2 LCG: bounded domains provide no equality literals
 
 **Rule.** A propagator whose reasons use `x.getLit(v, IntVar.LR_EQ)` must not receive a bounded variable in LCG mode.
 
@@ -235,7 +228,7 @@ into literals when learning (`LazyClauseGeneration#extractFromDecisions` throws)
 `Search.randomSearch` make such decisions. In LCG tests over bounded variables, branch with bound splits, e.g.
 `Search.intVarSearch(new Random<>(seed), new IntDomainMin(), DecisionOperatorFactory.makeIntSplit(), vars)`.
 
-### 3.4 A propagator is not called back on its own modifications
+### 3.3 A propagator is not called back on its own modifications
 
 **Rule.** Each call to `propagate(evtmask)` or `propagate(varIdx, mask)` must leave the propagator at its own
 fixpoint: do not rely on the engine to call it again after its own domain modifications.
@@ -251,7 +244,7 @@ boolean was already fixed to 0. Nothing removed it, so bound consistency was los
 and check the fixpoint in tests: after each `model.getSolver().propagate()`, assert the expected consistency
 on every variable (see `BoolsIntChannelingTest#testFixpointConsistency`).
 
-### 3.5 Union-find "path" structures (`t[]`/`pathmax`/`pathset`): pre-collapse capacities that start at zero
+### 3.4 Union-find "path" structures (`t[]`/`pathmax`/`pathset`): pre-collapse capacities that start at zero
 
 **Rule.** In Hall-interval algorithms built on a union-find-style array (`t[]`, walked with
 `pathmax`/`pathmin` and redirected with `pathset` when a slot's remaining capacity `d[z]` hits
@@ -289,7 +282,7 @@ prefer testing against real corpora for this class of structure, per rule 4.2's 
 
 ---
 
-### 3.6 Warm-started matching: a growing lower bound can leave the augmenting search with no entry point
+### 3.5 Warm-started matching: a growing lower bound can leave the augmenting search with no entry point
 
 **Rule.** An augmenting-path/matching algorithm that is **warm-started** (reuses last call's
 `matching[]`/`flow[]` instead of recomputing from scratch, for performance) must not assume a free
@@ -323,7 +316,7 @@ augmenting search always has enough free variables to anchor on directly — no 
 **Ref.** `AlgoGccAC#prepare` (the "a cardinality lower bound may have grown..." block),
 `GlobalCardinalityACTest#testDeficitAppearingAfterWarmStart`.
 
-### 3.7 Incrementally-maintained state fed by delta monitors must itself be backtrackable
+### 3.6 Incrementally-maintained state fed by delta monitors must itself be backtrackable
 
 **Rule.** When a propagator maintains a structure incrementally across `propagate()` calls by
 patching it from an `IIntDeltaMonitor`'s removed values (instead of rebuilding it from scratch
