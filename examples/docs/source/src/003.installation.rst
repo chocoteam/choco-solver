@@ -17,9 +17,10 @@ If you just want to try Choco wihtout installing anything, you can have a look a
 Download
 ========
 
-The JAR anyone can start with is named *choco-solver-X.y.z-with-dependencies.jar* where
+The JAR anyone can start with is named *choco-solver-X.y.z-light.jar* where
 *X.y.z* denotes the version you want to use, here, |choco_version|.
-It contains the constraint programming API and any needed dependencies.
+It contains the constraint programming API, the parsers and any needed dependencies,
+and is attached to each `release <https://github.com/chocoteam/choco-solver/releases>`_.
 
 Choco is available on the `official website <http://choco-solver.org/?q=Download>`_ and
 on `Maven Central Repository <http://search.maven.org/#search%7Cga%7C1%7Corg.choco-solver>`_.
