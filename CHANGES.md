@@ -70,6 +70,10 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.5](https://github.com/chocoteam/choco-solver/milestone/46)
 
+- Fix the restarts of a resolution after `Solver.reset()` (e.g., lexicographic optimization step by step): the cutoff
+  sequence went on from where the previous resolution stopped (after 38 geometrical restarts of factor 1.2, the first
+  cutoff was about 1,000 times larger), and with `resetCutoffOnSolution`, the sequence was not reset on a solution until
+  more solutions than in the previous resolution were found
 - Fix `increasing` and `decreasing` (and `lexChainLess`/`lexChainLessEq` over vectors of size 1) accepting a wrong solution (`InvalidSolutionException`) when a variable occurs several times (e.g. `increasing(new IntVar[]{x, x}, 1)`)
 - `times(X, Y, Z)`: fix the propagator used when the bounds of `X * Y` overflow an int (`PropTimesNaiveWithLong`); when `Z` excluded 0 and `Y` was strictly positive or strictly negative, `X` and `Y` were not filtered by division
 - `times(X, Y, Z)`: when the bounds of `X * Y` overflow an int, the entailment check computed the product with int arithmetic (e.g., `65536 * 65536 = 0` was satisfied), which lost solutions when the constraint was reified and misled the solution checker

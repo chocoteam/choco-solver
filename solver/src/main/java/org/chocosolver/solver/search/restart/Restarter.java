@@ -67,9 +67,16 @@ public final class Restarter extends AbstractRestart {
         this.resetCutoffOnSolution = resetCutoffOnSolution;
     }
 
+    /**
+     * Called at the beginning of each resolution, including a resolution after {@link Solver#reset()}:
+     * the sequence of cutoffs starts again from its first value, and the count of solutions from 0
+     * (as the one of the solver), so that the sequence is reset again on the next solution.
+     */
     @Override
     public void init() {
         restartFromStrategyCount = 0;
+        solutions = 0;
+        restartStrategy.reset();
         limit = restartStrategy.getNextCutoff();
         this.next.init();
     }

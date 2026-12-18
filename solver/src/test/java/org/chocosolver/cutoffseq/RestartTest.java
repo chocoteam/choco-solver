@@ -6,12 +6,22 @@
  */
 package org.chocosolver.cutoffseq;
 
+import org.chocosolver.solver.Model;
+import org.chocosolver.solver.Solution;
+import org.chocosolver.solver.Solver;
+import org.chocosolver.solver.search.limits.FailCounter;
 import org.chocosolver.solver.search.restart.GeometricalCutoff;
 import org.chocosolver.solver.search.restart.ICutoff;
 import org.chocosolver.solver.search.restart.InnerOuterCutoff;
 import org.chocosolver.solver.search.restart.LubyCutoff;
+import org.chocosolver.solver.search.strategy.Search;
+import org.chocosolver.solver.variables.IntVar;
+import org.chocosolver.util.tools.ArrayUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
+
+import java.util.Arrays;
+import java.util.Random;
 
 /**
  * <br/>
@@ -68,5 +78,88 @@ public class RestartTest {
 			Assert.assertEquals(strat.getNextCutoff(), scale * l);
 //            System.out.println(strat.getNextCutoff());
         }
+    }
+
+    /**
+     * Knapsack over n items, weights and values drawn from n: sum(w.x) <= capacity, objective = sum(v.x).
+     */
+    private static IntVar[] knapsack(Model model, String name, int n, IntVar objective) {
+        Random rnd = new Random(n);
+        IntVar[] x = model.intVarArray(name, n, 0, 3);
+        int[] w = rnd.ints(n, 5, 40).toArray();
+        int[] v = rnd.ints(n, 5, 40).toArray();
+        model.scalar(x, w, "<=", 4 * Arrays.stream(w).sum() / 5).post();
+        model.scalar(x, v, "=", objective).post();
+        return x;
+    }
+
+    /**
+     * A resolution after {@link Solver#reset()} starts again from the first cutoff: two identical and independent
+     * sub-problems A and B, the objective on B is optimized after the one on A, once fixed.
+     * Both resolutions restart about as often (without the fix: 386 then 3 restarts).
+     */
+    @Test(groups = "1s")
+    public void testRestartsAfterReset() {
+        int n = 12;
+        Model model = new Model();
+        IntVar o1 = model.intVar("o1", 0, 10_000);
+        IntVar o2 = model.intVar("o2", 0, 10_000);
+        IntVar[] a = knapsack(model, "a", n, o1);
+        IntVar[] b = knapsack(model, "b", n, o2);
+        Solver solver = model.getSolver();
+        solver.setSearch(Search.inputOrderUBSearch(ArrayUtils.append(a, b)));
+        solver.setRestarts(new FailCounter(model, 1), new GeometricalCutoff(2, 1.2), Integer.MAX_VALUE, true);
+        Solution s1 = solver.findOptimalSolution(o1, Model.MAXIMIZE);
+        long r1 = solver.getRestartCount();
+        int best1 = s1.getIntVal(o1);
+        solver.reset();
+        model.arithm(o1, "=", best1).post();
+        Solution s2 = solver.findOptimalSolution(o2, Model.MAXIMIZE);
+        long r2 = solver.getRestartCount();
+        Assert.assertEquals(s2.getIntVal(o2), best1); // identical sub-problems
+        Assert.assertTrue(r1 > 100, r1 + " restarts only");
+        Assert.assertTrue(r2 > r1 / 2, "first resolution: " + r1 + " restarts, after reset: " + r2);
+    }
+
+    /**
+     * Geometrical cutoffs that count their resets.
+     */
+    private static final class CountingCutoff extends GeometricalCutoff {
+        int resets;
+
+        CountingCutoff() {
+            super(2, 1.2);
+        }
+
+        @Override
+        public void reset() {
+            super.reset();
+            resets++;
+        }
+    }
+
+    /**
+     * After {@link Solver#reset()}, the cutoff sequence is reset on each solution again, as in the first
+     * resolution, and not only once more solutions than in the first resolution are found.
+     */
+    @Test(groups = "1s")
+    public void testResetCutoffOnSolutionAfterReset() {
+        Model model = new Model();
+        IntVar[] x = model.intVarArray("x", 4, 0, 3);
+        model.allDifferent(x).post();
+        Solver solver = model.getSolver();
+        CountingCutoff cutoff = new CountingCutoff();
+        solver.setSearch(Search.inputOrderLBSearch(x));
+        solver.setRestarts(new FailCounter(model, 1_000), cutoff, Integer.MAX_VALUE, true);
+        long n1 = solver.streamSolutions().count();
+        int resets1 = cutoff.resets;
+        solver.reset();
+        cutoff.resets = 0;
+        model.arithm(x[0], "!=", 0).post();
+        long n2 = solver.streamSolutions().count();
+        Assert.assertTrue(n2 > 0 && n2 < n1);
+        // one reset when the resolution starts, then one per solution
+        Assert.assertEquals(resets1, n1 + 1);
+        Assert.assertEquals(cutoff.resets, n2 + 1);
     }
 }
