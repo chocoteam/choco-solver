@@ -163,7 +163,8 @@ So the constraint is satisfied up to a tolerance $\epsilon$:
 By default, $\epsilon$ is 0 when a real variable is involved, since its domain absorbs the rounding errors,
 and the precision of the model (`model.getPrecision()`, $10^{-4}$ by default) otherwise.
 It can also be given explicitly as last argument.
-The filtering never removes a value that satisfies the constraint.
+The filtering never removes a value that satisfies the constraint: the bounds it computes are rounded outward,
+but only when an operation is inexact. On exact data (e.g., integer coefficients and bound), the bounds are exact.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/RealConstraints" "scalarTolerance" >}}

@@ -34,6 +34,8 @@ import java.util.Arrays;
  * </ul>
  * The filtering computes bounds with outward rounding: no assignment satisfying the constraint
  * (in exact arithmetic on the double values of the coefficients and of the bound) is removed.
+ * Only inexact operations are rounded outward: computed on exact values (e.g., integer coefficients
+ * and bounds), the bounds are exact.
  * </p>
  *
  * @author Charles Prud'homme
@@ -126,8 +128,8 @@ public class PropScalarMixed extends Propagator<Variable> {
         this.o = o;
         this.b = b;
         this.epsilon = epsilon;
-        this.bLo = Math.nextDown(b - epsilon);
-        this.bHi = Math.nextUp(b + epsilon);
+        this.bLo = subDown(b, epsilon);
+        this.bHi = addUp(b, epsilon);
         this.isReal = new boolean[l];
         for (int i = 0; i < l; i++) {
             isReal[i] = VariableUtils.isReal(vars[i]);
@@ -258,21 +260,21 @@ public class PropScalarMixed extends Propagator<Variable> {
             if (c[i] == 0) {
                 tLo[i] = tHi[i] = 0;
             } else if (c[i] > 0) {
-                tLo[i] = Math.nextDown(c[i] * lb);
-                tHi[i] = Math.nextUp(c[i] * ub);
+                tLo[i] = mulDown(c[i], lb);
+                tHi[i] = mulUp(c[i], ub);
             } else {
-                tLo[i] = Math.nextDown(c[i] * ub);
-                tHi[i] = Math.nextUp(c[i] * lb);
+                tLo[i] = mulDown(c[i], ub);
+                tHi[i] = mulUp(c[i], lb);
             }
             if (tLo[i] == Double.NEGATIVE_INFINITY) {
                 nInfLo++;
             } else {
-                sumLo = Math.nextDown(sumLo + tLo[i]);
+                sumLo = addDown(sumLo, tLo[i]);
             }
             if (tHi[i] == Double.POSITIVE_INFINITY) {
                 nInfHi++;
             } else {
-                sumHi = Math.nextUp(sumHi + tHi[i]);
+                sumHi = addUp(sumHi, tHi[i]);
             }
         }
     }
@@ -293,7 +295,7 @@ public class PropScalarMixed extends Propagator<Variable> {
         if (nInfLo - (inf ? 1 : 0) > 0) {
             return Double.NEGATIVE_INFINITY;
         }
-        return inf ? sumLo : Math.nextDown(sumLo - tLo[i]);
+        return inf ? sumLo : subDown(sumLo, tLo[i]);
     }
 
     /**
@@ -304,7 +306,7 @@ public class PropScalarMixed extends Propagator<Variable> {
         if (nInfHi - (inf ? 1 : 0) > 0) {
             return Double.POSITIVE_INFINITY;
         }
-        return inf ? sumHi : Math.nextUp(sumHi - tHi[i]);
+        return inf ? sumHi : subUp(sumHi, tHi[i]);
     }
 
     /**
@@ -318,23 +320,23 @@ public class PropScalarMixed extends Propagator<Variable> {
         if (o != Operator.GE) {
             double rest = minRest(i);
             if (rest != Double.NEGATIVE_INFINITY) {
-                hi = Math.nextUp(bHi - rest);
+                hi = subUp(bHi, rest);
             }
         }
         if (o != Operator.LE) {
             double rest = maxRest(i);
             if (rest != Double.POSITIVE_INFINITY) {
-                lo = Math.nextDown(bLo - rest);
+                lo = subDown(bLo, rest);
             }
         }
         // the i-th variable is in [vlo, vhi]
         double vlo, vhi;
         if (c[i] > 0) {
-            vlo = Math.nextDown(lo / c[i]);
-            vhi = Math.nextUp(hi / c[i]);
+            vlo = divDown(lo, c[i]);
+            vhi = divUp(hi, c[i]);
         } else {
-            vlo = Math.nextDown(hi / c[i]);
-            vhi = Math.nextUp(lo / c[i]);
+            vlo = divDown(hi, c[i]);
+            vhi = divUp(lo, c[i]);
         }
         if (isReal[i]) {
             RealVar var = vars[i].asRealVar();
@@ -360,6 +362,128 @@ public class PropScalarMixed extends Propagator<Variable> {
             }
             return changed;
         }
+    }
+
+    /*
+     * Directed rounding. An operation on doubles is rounded to the nearest double, which is moved
+     * outward by one ulp only when the operation is inexact: an exact computation (e.g., on integer
+     * values) keeps an exact bound. Inexactness is decided on the exact error of the operation:
+     * TwoSum for sums, the remainder computed with a fused multiply-add for products and quotients.
+     * Where this error may not be exact (infinite result, values close to the subnormal range),
+     * the result is moved outward anyway.
+     */
+
+    /**
+     * Below this magnitude, the error of a product or of a quotient computed with a fused multiply-add
+     * may be rounded: inexactness is then assumed.
+     */
+    private static final double TINY = 0x1p-969;
+
+    private static boolean exactError(double v) {
+        return Double.isFinite(v) && Math.abs(v) >= TINY;
+    }
+
+    /**
+     * @return the exact error (a + b) - s of the rounded sum s = a + b, both finite (TwoSum)
+     */
+    private static double sumError(double a, double b, double s) {
+        double bb = s - a;
+        return (a - (s - bb)) + (b - bb);
+    }
+
+    /**
+     * @return a double lower than or equal to a + b
+     */
+    static double addDown(double a, double b) {
+        double s = a + b;
+        if (!Double.isFinite(s)) {
+            return Math.nextDown(s);
+        }
+        return sumError(a, b, s) < 0 ? Math.nextDown(s) : s;
+    }
+
+    /**
+     * @return a double greater than or equal to a + b
+     */
+    static double addUp(double a, double b) {
+        double s = a + b;
+        if (!Double.isFinite(s)) {
+            return Math.nextUp(s);
+        }
+        return sumError(a, b, s) > 0 ? Math.nextUp(s) : s;
+    }
+
+    /**
+     * @return a double lower than or equal to a - b
+     */
+    static double subDown(double a, double b) {
+        return addDown(a, -b);
+    }
+
+    /**
+     * @return a double greater than or equal to a - b
+     */
+    static double subUp(double a, double b) {
+        return addUp(a, -b);
+    }
+
+    /**
+     * @return a double lower than or equal to a * x
+     */
+    static double mulDown(double a, double x) {
+        double p = a * x;
+        if ((a == 0 || x == 0) && Double.isFinite(p)) {
+            return 0.; // not -0.
+        }
+        if (!exactError(p)) {
+            return Math.nextDown(p);
+        }
+        return Math.fma(a, x, -p) < 0 ? Math.nextDown(p) : p;
+    }
+
+    /**
+     * @return a double greater than or equal to a * x
+     */
+    static double mulUp(double a, double x) {
+        double p = a * x;
+        if ((a == 0 || x == 0) && Double.isFinite(p)) {
+            return 0.; // not -0.
+        }
+        if (!exactError(p)) {
+            return Math.nextUp(p);
+        }
+        return Math.fma(a, x, -p) > 0 ? Math.nextUp(p) : p;
+    }
+
+    /**
+     * @return a double lower than or equal to a / d, with d finite and not null
+     */
+    static double divDown(double a, double d) {
+        double q = a / d;
+        if (a == 0) {
+            return 0.; // not -0.
+        }
+        if (!exactError(q) || !exactError(a)) {
+            return Math.nextDown(q);
+        }
+        // q - a / d has the sign of (q * d - a) / d
+        double r = Math.fma(q, d, -a);
+        return r != 0 && (r > 0) == (d > 0) ? Math.nextDown(q) : q;
+    }
+
+    /**
+     * @return a double greater than or equal to a / d, with d finite and not null
+     */
+    static double divUp(double a, double d) {
+        double q = a / d;
+        if (a == 0) {
+            return 0.; // not -0.
+        }
+        if (!exactError(q) || !exactError(a)) {
+            return Math.nextUp(q);
+        }
+        double r = Math.fma(q, d, -a);
+        return r != 0 && (r > 0) != (d > 0) ? Math.nextUp(q) : q;
     }
 
     @Override

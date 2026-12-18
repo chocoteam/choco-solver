@@ -8,6 +8,7 @@ package org.chocosolver.solver.constraints.real;
 
 import org.chocosolver.solver.Model;
 import org.chocosolver.solver.Solver;
+import org.chocosolver.solver.Cause;
 import org.chocosolver.solver.exception.ContradictionException;
 import org.chocosolver.solver.exception.SolverException;
 import org.chocosolver.solver.search.strategy.Search;
@@ -136,6 +137,141 @@ public class PropScalarMixedTest {
         Assert.assertEquals(r.getUB(), 4, 1e-9);
         Assert.assertEquals(x.getLB(), -3);
         Assert.assertEquals(x.getUB(), 4);
+    }
+
+    /**
+     * On integer data, no operation is inexact: the bounds are exact. With an outward rounding of every
+     * operation, the bounds of r drifted by a few subnormal values (e.g., r = 6.23E-322 instead of 0).
+     */
+    @Test(groups = "1s", timeOut = 60000)
+    public void testExactBoundsOnIntegerData() throws ContradictionException {
+        Model m = new Model();
+        int n = 150;
+        IntVar[] x = m.intVarArray("x", n, 0, 1);
+        RealVar r = m.realVar("r", -999, 999, 1e-4);
+        double[] coeffs = new double[n + 1];
+        Variable[] vars = new Variable[n + 1];
+        int expected = 0;
+        for (int i = 0; i < n; i++) {
+            coeffs[i] = i % 3 == 0 ? -2 : 3;
+            vars[i] = x[i];
+        }
+        coeffs[n] = -1;
+        vars[n] = r;
+        m.scalar(vars, coeffs, "=", 0).post();
+        m.getSolver().propagate();
+        for (int i = 0; i < n; i++) {
+            int v = i % 5 == 0 ? 1 : 0;
+            x[i].instantiateTo(v, Cause.Null);
+            expected += (int) coeffs[i] * v;
+        }
+        m.getSolver().propagate();
+        Assert.assertEquals(r.getLB(), expected);
+        Assert.assertEquals(r.getUB(), expected);
+        // a null term is 0., not -0. (Double.equals distinguishes them)
+        Assert.assertEquals(Double.valueOf(PropScalarMixed.mulDown(-2, 0)), Double.valueOf(0.));
+        Assert.assertEquals(Double.valueOf(PropScalarMixed.mulUp(-2, 0)), Double.valueOf(0.));
+        Assert.assertEquals(Double.valueOf(PropScalarMixed.divDown(0, -2)), Double.valueOf(0.));
+        Assert.assertEquals(Double.valueOf(PropScalarMixed.divUp(0, -2)), Double.valueOf(0.));
+    }
+
+    /**
+     * The directed operations enclose the exact result (BigDecimal arithmetic), are exact when the operation
+     * is exact, and are at most one ulp away from the rounded-to-nearest result otherwise.
+     */
+    @Test(groups = "1s", timeOut = 60000)
+    public void testDirectedRounding() {
+        Random rnd = new Random(0);
+        for (int k = 0; k < 200_000; k++) {
+            double a = randomDouble(rnd);
+            double b = randomDouble(rnd);
+            checkEnclosure("add", a, b, a + b, PropScalarMixed.addDown(a, b), PropScalarMixed.addUp(a, b),
+                    exact(a).add(exact(b)));
+            checkEnclosure("sub", a, b, a - b, PropScalarMixed.subDown(a, b), PropScalarMixed.subUp(a, b),
+                    exact(a).subtract(exact(b)));
+            checkEnclosure("mul", a, b, a * b, PropScalarMixed.mulDown(a, b), PropScalarMixed.mulUp(a, b),
+                    exact(a).multiply(exact(b)));
+            if (b != 0) {
+                checkQuotient(a, b, PropScalarMixed.divDown(a, b), PropScalarMixed.divUp(a, b));
+            }
+        }
+    }
+
+    private static double randomDouble(Random rnd) {
+        switch (rnd.nextInt(6)) {
+            case 0:
+                return rnd.nextInt(2001) - 1000; // integers
+            case 1:
+                return (rnd.nextInt(2001) - 1000) / 8.; // exact binary fractions
+            case 2:
+                return (rnd.nextInt(20001) - 10000) / 100.; // decimal values, inexact in binary
+            case 3:
+                return (rnd.nextDouble() - .5) * Math.scalb(1., rnd.nextInt(2000) - 1000); // wide range
+            case 4:
+                return (rnd.nextDouble() - .5) * Double.MIN_NORMAL * 4; // subnormal range
+            default:
+                return (rnd.nextDouble() - .5) * Double.MAX_VALUE; // overflow
+        }
+    }
+
+    private static BigDecimal exact(double v) {
+        return new BigDecimal(v);
+    }
+
+    private static void checkEnclosure(String op, double a, double b, double nearest, double down, double up,
+                                       BigDecimal exact) {
+        String msg = op + "(" + a + ", " + b + ")";
+        if (Double.isFinite(down)) {
+            Assert.assertTrue(exact(down).compareTo(exact) <= 0, msg + " down " + down);
+        } else {
+            Assert.assertEquals(down, Double.NEGATIVE_INFINITY, msg);
+        }
+        if (Double.isFinite(up)) {
+            Assert.assertTrue(exact(up).compareTo(exact) >= 0, msg + " up " + up);
+        } else {
+            Assert.assertEquals(up, Double.POSITIVE_INFINITY, msg);
+        }
+        if (outsideTinyRange(nearest) && exact(nearest).compareTo(exact) == 0) {
+            Assert.assertEquals(down, nearest, msg + " exact, down");
+            Assert.assertEquals(up, nearest, msg + " exact, up");
+        }
+        if (Double.isFinite(nearest)) {
+            Assert.assertTrue(down == nearest || down == Math.nextDown(nearest), msg + " down too far " + down);
+            Assert.assertTrue(up == nearest || up == Math.nextUp(nearest), msg + " up too far " + up);
+        }
+    }
+
+    /**
+     * Close to the subnormal range, the error of an operation may not be exact: the result is then rounded
+     * outward even if the operation is exact (still a valid enclosure, checked anyway).
+     */
+    private static boolean outsideTinyRange(double v) {
+        return Double.isFinite(v) && (v == 0 || Math.abs(v) >= 0x1p-969);
+    }
+
+    /**
+     * Checks down &le; a / d &le; up through multiplications only: q &le; a / d iff q * d &le; a when d &gt; 0.
+     */
+    private static void checkQuotient(double a, double d, double down, double up) {
+        String msg = "div(" + a + ", " + d + ")";
+        int sign = d > 0 ? 1 : -1;
+        BigDecimal ea = exact(a);
+        BigDecimal ed = exact(d);
+        if (Double.isFinite(down)) {
+            Assert.assertTrue(exact(down).multiply(ed).compareTo(ea) * sign <= 0, msg + " down " + down);
+        }
+        if (Double.isFinite(up)) {
+            Assert.assertTrue(exact(up).multiply(ed).compareTo(ea) * sign >= 0, msg + " up " + up);
+        }
+        double nearest = a / d;
+        if (Double.isFinite(nearest)) {
+            if (outsideTinyRange(nearest) && outsideTinyRange(a) && exact(nearest).multiply(ed).compareTo(ea) == 0) {
+                Assert.assertEquals(down, nearest, msg + " exact, down");
+                Assert.assertEquals(up, nearest, msg + " exact, up");
+            }
+            Assert.assertTrue(down == nearest || down == Math.nextDown(nearest), msg + " down too far " + down);
+            Assert.assertTrue(up == nearest || up == Math.nextUp(nearest), msg + " up too far " + up);
+        }
     }
 
     @Test(groups = "1s", timeOut = 60000, expectedExceptions = SolverException.class)
