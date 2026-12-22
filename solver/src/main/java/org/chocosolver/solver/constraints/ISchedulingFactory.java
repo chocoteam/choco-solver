@@ -131,6 +131,13 @@ public interface ISchedulingFactory extends ISelf<Model> {
      */
     default Constraint alternative(Task alter, Task[] tasks, IntVar varN) {
         Task[] tasksForConstraint = tasksForConstraint(tasks);
+        if (tasksForConstraint.length == 0) {
+            return Constraint.merge(
+                ConstraintsName.ALTERNATIVE,
+                ref().arithm(alter.getPerformed(), "=", 0),
+                ref().arithm(varN, "=", 0)
+            );
+        }
         if (ref().getSolver().isLCG()) {
             if (ref().getSettings().warnUser()) {
                 ref().getSolver().log().white().println("Warning: alternative constraint is decomposed (due to LCG).");
@@ -613,6 +620,13 @@ public interface ISchedulingFactory extends ISelf<Model> {
      */
     default Constraint span(Task span, Task[] tasks, IntVar varN) {
         Task[] tasksForConstraint = tasksForConstraint(tasks);
+        if (tasksForConstraint.length == 0) {
+            return Constraint.merge(
+                ConstraintsName.SPAN,
+                ref().arithm(span.getPerformed(), "=", 0),
+                ref().arithm(varN, "=", 0)
+            );
+        }
         if (ref().getSolver().isLCG()) {
             if (ref().getSettings().warnUser()) {
                 ref().getSolver().log().white().println("Warning: span constraint is decomposed (due to LCG).");
