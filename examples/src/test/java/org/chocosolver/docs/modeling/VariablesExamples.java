@@ -166,7 +166,6 @@ public class VariablesExamples {
         Task task = model.taskVar(start, duration, end);
         // start + duration = end only holds once the task is posted
         // (or given to a scheduling constraint, such as cumulative)
-        task.post();
         // end::taskVariants[]
         Assert.assertTrue(model.getSolver().solve());
         Assert.assertEquals(end.getValue(), start.getValue() + duration.getValue());
@@ -192,7 +191,6 @@ public class VariablesExamples {
         // or with a variable duration
         IntVar duration = model.intVar("duration", 1, 5);
         OptionalTask task2 = model.taskVar(start, duration, performed);
-        task2.post();
         // end::optionalTask[]
         Assert.assertTrue(model.getSolver().solve());
     }
@@ -205,9 +203,6 @@ public class VariablesExamples {
         IntVar[] durations = model.intVarArray("d", 10, 1, 5);
         IntVar[] ends = model.intVarArray("e", 10, 0, 25);
         Task[] tasks = model.taskVarArray(starts, durations, ends);
-        for (Task t : tasks) {
-            t.post();
-        }
         // end::taskArray[]
         Assert.assertTrue(model.getSolver().solve());
         Assert.assertEquals(ends[3].getValue(), starts[3].getValue() + durations[3].getValue());

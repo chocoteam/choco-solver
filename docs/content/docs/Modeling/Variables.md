@@ -147,9 +147,8 @@ A real variable is declared with three doubles defining its bound and a precisio
 ## Task variables
 
 Task variables are used for scheduling problems. A task has a start time (IntVar), a duration, and an end time (IntVar).
-A `Task` is also a propagator ensuring `start + duration = end`.
+A `Task` is also a propagator ensuring `start + duration = end` that always holds, except for Optional Task that are not performed.
 When the end is built by Choco as a view of the start (fixed duration, no end given), the relation always holds.
-Otherwise, it only holds once the task is **posted** (`task.post()`) or given to a scheduling constraint, such as `cumulative`.
 
 ### Basic Task
 

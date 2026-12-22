@@ -9,13 +9,19 @@ NEXT MILESTONE
 
 ### Major features:
 
+- Add the scheduling constraints `alternative` and `span`, which link a (optional) task to a set of optional tasks (#1280). With LCG, they are decomposed, since their propagators do not explain their filtering.
+- Add the scheduling constraints `disjunctive` and `intersection` (#1280). With LCG, they are decomposed, since their propagators do not explain their filtering.
+- `Task` and `OptionalTask` are automatically posted when created (#1280) and `Task.post()` is not available anymore in the API.
+
 ### Deprecated API (to be removed in next release):
+
+- `Task.forceToBeOptional(ICause)` and `Task.forceToBeOptional(ICause, Reason)`: use `forceToBeUnperformed`, which names what it does (#1280)
 
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
 #### Contributors to this release:
-
+- Arthur Godet <arth.godet@gmail.com>
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.5...v6.0.6
 

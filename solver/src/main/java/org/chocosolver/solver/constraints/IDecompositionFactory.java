@@ -236,9 +236,6 @@ public interface IDecompositionFactory extends ISelf<Model> {
     /**
      * Creates a decomposition of the disjunctive constraint.
      * This constraint ensures that no two tasks overlap.
-     * <p>
-     * If a task is optional, it can be performed with a duration of 0 and the other mandatory tasks can overlap it.
-     * Otherwise, the task must be performed and cannot be overlapped by any other task even if it has a duration of 0.
      *
      * @param tasks array of tasks
      * @param strict set to <i>true</i> to prevent overlapping even if the duration is equal to 0
@@ -246,15 +243,16 @@ public interface IDecompositionFactory extends ISelf<Model> {
     default void disjunctiveDec(Task[] tasks, boolean strict) {
         // all durations must be positive or zero
         for (int i = 0; i < tasks.length; i++) {
-            tasks[i].getDuration().ge(0).post();
             BoolVar di0 = strict ? ref().boolVar(false) : ref().isEq(tasks[i].getDuration(), 0);
+            BoolVar pi = tasks[i].getPerformed();
             for (int j = i + 1; j < tasks.length; j++) {
                 BoolVar dj0 = strict ? ref().boolVar(false) : ref().isEq(tasks[j].getDuration(), 0);
+                BoolVar pj = tasks[j].getPerformed();
                 BoolVar ibeforej = ref().scalar(new IntVar[]{tasks[i].getStart(), tasks[i].getDuration(), tasks[j].getStart()},
                         new int[]{1, 1, -1}, "<=", 0).reify();
                 BoolVar jbeforei = ref().scalar(new IntVar[]{tasks[j].getStart(), tasks[j].getDuration(), tasks[i].getStart()},
                         new int[]{1, 1, -1}, "<=", 0).reify();
-                ref().addClauses(new BoolVar[]{di0, dj0, ibeforej, jbeforei}, new BoolVar[]{});
+                ref().addClauses(new BoolVar[]{di0, dj0, ibeforej, jbeforei, pi.not(), pj.not()}, new BoolVar[]{});
             }
         }
     }
@@ -707,4 +705,110 @@ public interface IDecompositionFactory extends ISelf<Model> {
         }
     }
 
+    /**
+     * Creates and <b>posts</b> a decomposition of an alternative constraint, see {@link ISchedulingFactory#alternative(Task, Task[], IntVar)}.
+     * Posts the following constraints, where {@code p} denotes the performed variable of a task:
+     * <ul>
+     *     <li>{@code sum(p(tasks[i])) = varN}</li>
+     *     <li>{@code p(alter) <=> varN >= 1}</li>
+     *     <li>{@code p(tasks[i]) => start, duration and end of tasks[i] are the ones of alter}</li>
+     * </ul>
+     *
+     * @param alter the alternative task
+     * @param tasks the tasks
+     * @param varN  the number of tasks that are performed when alter is performed
+     */
+    default void alternativeDec(Task alter, Task[] tasks, IntVar varN) {
+        BoolVar pAlter = alter.getPerformed();
+        if (tasks.length == 0) {
+            pAlter.eq(0).post();
+            varN.eq(0).post();
+            return;
+        }
+        BoolVar[] perfVars = ISchedulingFactory.extractPerformedVars(tasks);
+        ref().sum(perfVars, "=", varN).post();
+        pAlter.iff(varN.ge(1)).post();
+        for (int i = 0; i < tasks.length; i++) {
+            perfVars[i].imp(tasks[i].getStart().eq(alter.getStart())).post();
+            perfVars[i].imp(tasks[i].getDuration().eq(alter.getDuration())).post();
+            perfVars[i].imp(tasks[i].getEnd().eq(alter.getEnd())).post();
+        }
+    }
+
+    /**
+     * Creates and <b>posts</b> a decomposition of a span constraint, see {@link ISchedulingFactory#span(Task, Task[])}.
+     * Posts the following constraints, where {@code p} denotes the performed variable of a task:
+     * <ul>
+     *     <li>{@code sum(p(tasks[i])) = varN}</li>
+     *     <li>{@code p(span) <=> varN >= 1}</li>
+     *     <li>{@code p(tasks[i]) => p(span)}, and {@code p(span) => or(p(tasks[i]))}</li>
+     *     <li>{@code p(tasks[i]) => span.start <= tasks[i].start and tasks[i].end <= span.end}</li>
+     *     <li>{@code p(span) =>} some performed task starts when span starts, and some performed task ends when span ends</li>
+     * </ul>
+     *
+     * @param span  the span task
+     * @param tasks the tasks
+     */
+    default void spanDec(Task span, Task[] tasks, IntVar varN) {
+        BoolVar pSpan = span.getPerformed();
+        if (tasks.length == 0) {
+            pSpan.eq(0).post();
+            varN.eq(0).post();
+            return;
+        }
+        BoolVar[] perfVars = ISchedulingFactory.extractPerformedVars(tasks);
+        ref().sum(perfVars, "=", varN).post();
+        pSpan.iff(varN.ge(1)).post();
+        BoolVar[] starts = new BoolVar[tasks.length + 1];
+        BoolVar[] ends = new BoolVar[tasks.length + 1];
+        BoolVar[] anyPerformed = new BoolVar[tasks.length + 1];
+        for (int i = 0; i < tasks.length; i++) {
+            ref().or(perfVars[i].not(), pSpan).post();
+            perfVars[i].imp(span.getStart().le(tasks[i].getStart())).post();
+            perfVars[i].imp(tasks[i].getEnd().le(span.getEnd())).post();
+            starts[i] = perfVars[i].and(tasks[i].getStart().eq(span.getStart())).boolVar();
+            ends[i] = perfVars[i].and(tasks[i].getEnd().eq(span.getEnd())).boolVar();
+            anyPerformed[i] = perfVars[i];
+        }
+        starts[tasks.length] = pSpan.not();
+        ends[tasks.length] = pSpan.not();
+        anyPerformed[tasks.length] = pSpan.not();
+        ref().or(anyPerformed).post();
+        ref().or(starts).post();
+        ref().or(ends).post();
+    }
+
+    /**
+     * Creates and <b>posts</b> a decomposition of an intersection constraint, see {@link ISchedulingFactory#intersection(Task, Task, IntVar)}.
+     * Posts the following constraints, where {@code p} denotes the performed variable of a task:
+     * <ul>
+     *     <li>{@code intersection >= 0}</li>
+     *     <li>{@code or(not(p(task1)), not(p(task2)), intersection = max(0, min(task1.end - task2.start, task2.end - task1.start))}</li>
+     * </ul>
+     *
+     * @param task1 a task
+     * @param task2 another task
+     * @param intersection the intersection variable
+     */
+    default void intersectionDec(Task task1, Task task2, IntVar intersection) {
+        ref().arithm(intersection, ">=", 0).post();
+
+        IntVar s = ref().intVar(Math.min(task1.getEst(), task2.getEst()), Math.max(task1.getLst(), task2.getLst()));
+        IntVar e = ref().intVar(Math.min(task1.getEct(), task2.getEct()), Math.max(task1.getLct(), task2.getLct()));
+
+        IntVar max = ref().intVar(0, e.getUB() - s.getLB());
+
+        ref().max(s, task1.getStart(), task2.getStart()).post();
+        ref().min(e, task1.getEnd(), task2.getEnd()).post();
+        ref().max(max, ref().intVar(0), e.sub(s).intVar()).post();
+        ref().or(
+            task1.getPerformed().not(),
+            task2.getPerformed().not(),
+            ref().and(
+                max.eq(intersection).boolVar(),
+                intersection.le(task1.getDuration()).boolVar(),
+                intersection.le(task2.getDuration()).boolVar()
+            ).reify()
+        ).post();
+    }
 }

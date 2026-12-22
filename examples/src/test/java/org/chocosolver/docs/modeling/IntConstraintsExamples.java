@@ -12,6 +12,7 @@ import org.chocosolver.solver.constraints.extension.hybrid.HybridTuples;
 import org.chocosolver.solver.constraints.nary.cnf.LogOp;
 import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
+import org.chocosolver.solver.variables.OptionalTask;
 import org.chocosolver.solver.variables.Task;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -180,13 +181,11 @@ public class IntConstraintsExamples {
         IntVar end = model.intVar("end", 0, 20);
         // tag::taskEnd[]
         Task task2 = model.taskVar(start, duration, end);
-        task2.post(); // start + duration = end
         // end::taskEnd[]
         IntVar varDuration = model.intVar("varDuration", 1, 5);
         IntVar end2 = model.intVar("end2", 0, 20);
         // tag::taskVarDuration[]
         Task task3 = model.taskVar(start, varDuration, end2);
-        task3.post(); // start + varDuration = end2
         // end::taskVarDuration[]
         // tag::taskBounds[]
         // earliest start, latest start, duration, earliest end, latest end
@@ -219,6 +218,93 @@ public class IntConstraintsExamples {
                         || tasks[j].getEnd().getValue() <= tasks[i].getStart().getValue());
             }
         }
+    }
+
+    @Test(groups = "1s")
+    public void disjunctive() {
+        Model model = new Model();
+        IntVar[] starts = model.intVarArray("start", 4, 0, 20);
+        int[] durations = {2, 3, 1, 4};
+        // tag::disjunctive[]
+        Task[] tasks = new Task[4];
+        for (int i = 0; i < tasks.length; i++) {
+            tasks[i] = model.taskVar(starts[i], durations[i]);
+        }
+        model.disjunctive(tasks).post();
+        // end::disjunctive[]
+        Assert.assertTrue(model.getSolver().solve());
+        for (int i = 0; i < 4; i++) {
+            for (int j = i + 1; j < 4; j++) {
+                Assert.assertTrue(tasks[i].getEnd().getValue() <= tasks[j].getStart().getValue()
+                                  || tasks[j].getEnd().getValue() <= tasks[i].getStart().getValue());
+            }
+        }
+    }
+
+    @Test(groups = "1s")
+    public void intersection() {
+        Model model = new Model();
+        // tag::intersection[]
+        // Determines the intersection duration between two tasks
+        OptionalTask[] tasks = new OptionalTask[3];
+        for (int i = 0; i < tasks.length; i++) {
+            tasks[i] = model.taskVar(model.intVar("start" + i, 0, 20), 10, model.boolVar("mode" + i));
+        }
+        IntVar inter1 = model.intersection(tasks[0], tasks[1]);
+        IntVar inter2 = model.intersection(tasks[1], tasks[2]);
+        // Enforce the intersection between following tasks be at least 5 if the tasks are performed
+        model.arithm(inter1, ">=", 5).post();
+        model.arithm(inter2, ">=", 5).post();
+        // end::intersection[]
+        Assert.assertTrue(model.getSolver().solve());
+    }
+
+    @Test(groups = "1s")
+    public void alternative() {
+        Model model = new Model();
+        // tag::alternative[]
+        // an operation can be performed on one of three machines, each of them with its own duration
+        OptionalTask[] modes = new OptionalTask[3];
+        for (int i = 0; i < modes.length; i++) {
+            modes[i] = model.taskVar(model.intVar("start" + i, 0, 20), 2 + i, model.boolVar("mode" + i));
+        }
+        // the operation starts and ends with the mode that is selected
+        OptionalTask operation = (OptionalTask) model.alternative(modes);
+        // the operation has to be performed
+        model.arithm(operation.getPerformed(), "=", 1).post();
+        // end::alternative[]
+        Assert.assertTrue(model.getSolver().solve());
+        int performed = 0;
+        for (OptionalTask mode : modes) {
+            if (mode.mustBePerformed()) {
+                performed++;
+                Assert.assertEquals(mode.getStart().getValue(), operation.getStart().getValue());
+                Assert.assertEquals(mode.getEnd().getValue(), operation.getEnd().getValue());
+            }
+        }
+        Assert.assertEquals(performed, 1);
+    }
+
+    @Test(groups = "1s")
+    public void span() {
+        Model model = new Model();
+        // tag::span[]
+        Task[] steps = new Task[3];
+        for (int i = 0; i < steps.length; i++) {
+            steps[i] = model.taskVar(model.intVar("start" + i, 0, 10), 3);
+        }
+        // the project starts with its first step and ends with its last one
+        Task project = model.span(steps);
+        // end::span[]
+        Assert.assertTrue(model.getSolver().solve());
+        int first = Integer.MAX_VALUE;
+        int last = Integer.MIN_VALUE;
+        for (Task step : steps) {
+            first = Math.min(first, step.getStart().getValue());
+            last = Math.max(last, step.getEnd().getValue());
+        }
+        Assert.assertEquals(project.getStart().getValue(), first);
+        Assert.assertEquals(project.getEnd().getValue(), last);
     }
 
     @Test(groups = "1s")

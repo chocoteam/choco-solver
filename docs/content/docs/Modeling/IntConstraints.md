@@ -151,9 +151,11 @@ You can also use an array of variables as the second argument.
 
 ## Scheduling constraints
 
-Scheduling problems can be modelled using Task variables and the cumulative constraint.  
+Scheduling problems can be modelled using Task variables and scheduling constraints, such as cumulative, disjunctive, 
+intersection, alternative and span.  
 A task represents the entity that should be scheduled, where it is unknown when the task starts and optionally how long it lasts.  
 The cumulative constraint limits the number of concurrent tasks.  
+The alternative and span constraints link a task to a set of optional tasks.  
 
 ### `Task` variables
 
@@ -163,13 +165,14 @@ A task needs a start `IntVar` and a duration `int`. The end is then a view of *s
 {{< example "modeling/IntConstraints" "task" >}}
 {{< /tabpane >}}
 
-Optionally an end `IntVar` can be supplied. A `Task` is also a propagator: *start + duration = end* only holds once the task is posted, or given to a scheduling constraint such as `cumulative`.
+Optionally an end `IntVar` can be supplied. A `Task` is also a propagator: *start + duration = end* always holds (it is 
+automatically posted at creation), except for OptionalTask that are not performed.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/IntConstraints" "taskEnd" >}}
 {{< /tabpane >}}
 
-A task can have an unknown duration. In this case create the task with 3 `IntVar`: start, varDuration and end, and post it to ensure *start + varDuration = end*.
+A task can have an unknown duration. In this case create the task with 3 `IntVar`: start, varDuration and end.
 
 {{< tabpane langEqualsHeader=true >}}
 {{< example "modeling/IntConstraints" "taskVarDuration" >}}
@@ -205,6 +208,71 @@ Solving this will result in the 4 tasks not overlapping: for any two tasks $i$ a
 $start[i] + duration[i] \leq start[j]$ or $start[j] + duration[j] \leq start[i]$.
 
 The cumulative constraint does not enforce a specific order of tasks. Define additional constraints between the variables for this if needed.
+
+### `Disjunctive` constraint
+
+The disjunctive constraint ensures that there are no overlapping `Tasks` among a collection of tasks.
+Beware that the disjunctive constraint takes into account tasks with duration equal to 0.
+If you want to ignore such tasks, use the cumulative constraint with a capacity equal to 1 and heights variables equal to 1 for each task.
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/IntConstraints" "disjunctive" >}}
+{{< /tabpane >}}
+
+Solving this will result in the 4 tasks not overlapping: for any two tasks $i$ and $j$, either
+$start[i] + duration[i] \leq start[j]$ or $start[j] + duration[j] \leq start[i]$.
+
+The disjunctive constraint does not enforce a specific order of tasks. Define additional constraints between the variables for this if needed.
+
+### `Alternative` constraint
+
+The alternative constraint links a task to a set of optional tasks, which are alternative ways of performing it.  
+Let alter be a `Task` and tasks an array of `Task`. `model.alternative(alter, tasks)` ensures that either
+
+- `alter` is not performed, and none of the `tasks` is performed, or
+- `alter` is performed, and exactly one of the `tasks` is performed, with the same start and the same end as `alter`.
+
+`model.alternative(alter, tasks, varN)` gives the number of `tasks` that are performed to an `IntVar` `varN`, which is $\geq 1$ if and only if `alter` is performed.
+`model.alternative(tasks)` creates and returns the task `alter`.
+With `model.alternative(tasks, true)`, several tasks can be performed, provided that they all start and end with `alter`.
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/IntConstraints" "alternative" >}}
+{{< /tabpane >}}
+
+### `Intersection` constraint
+
+The intersection constraint links two tasks and an integer variable that is equals to the intersection duration between the two tasks if they are performed.  
+Let inter be an `IntVar` and task1 and task2 be `Task`. `model.intersection(task1, task2, inter)` ensures that either
+
+- `task1` is not performed or `task2` is not performed, or
+- `task1` and `task2` are not intersecting and `inter` = 0, or
+- `inter` is equal to the intersection duration of `task1` and `task2`.
+
+`model.intersection(task1, task2)` creates and returns the intersection variable `inter`.
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/IntConstraints" "intersection" >}}
+{{< /tabpane >}}
+
+### `Span` constraint
+
+The span constraint links a task to a set of optional tasks that it covers.  
+Let span be a `Task` and tasks an array of `Task`. `model.span(span, tasks)` ensures that either
+
+- `span` is not performed, and none of the `tasks` is performed, or
+- `span` is performed, at least one of the `tasks` is performed, `span` starts when the earliest performed task starts, and ends when the latest performed task ends.
+
+`model.span(span, tasks, varN)` gives the number of `tasks` that are performed to an `IntVar` `varN`, which is $\geq 1$ if and only if `span` is performed.
+`model.span(tasks)` creates and returns the task `span`.
+
+{{< tabpane langEqualsHeader=true >}}
+{{< example "modeling/IntConstraints" "span" >}}
+{{< /tabpane >}}
+
+{{% alert title="Info" color="primary" %}}
+With Lazy Clause Generation (LCG), `alternative` and `span` are decomposed into clauses, because their propagators do not explain their filtering.
+{{% /alert %}}
 
 
 ## Table constraints
