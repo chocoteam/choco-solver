@@ -1363,17 +1363,16 @@ public enum FConstraint {
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
 
             IntVar[] xs = exps.get(0).toIntVarArray(model);
-            boolean strict = exps.get(1).boolValue();
-            int le = (int) Math.sqrt(xs.length);
-            assert le * le == xs.length;
-            IntVar[][] ys = new IntVar[le][le];
-            for (int i = 0; i < le; i++) {
-                ys[i] = Arrays.copyOfRange(xs, le * i, le * (i + 1));
-            }
+            int nbCols = exps.get(1).intValue();
+            boolean strict = exps.get(2).boolValue();
+            IntVar[][] rows = matrixfy(xs, nbCols);
+            IntVar[][] cols = ArrayUtils.transpose(rows);
             if (strict) {
-                model.lexChainLess(ys).post();
+                model.lexChainLess(rows).post();
+                model.lexChainLess(cols).post();
             } else {
-                model.lexChainLessEq(ys).post();
+                model.lexChainLessEq(rows).post();
+                model.lexChainLessEq(cols).post();
             }
 
         }

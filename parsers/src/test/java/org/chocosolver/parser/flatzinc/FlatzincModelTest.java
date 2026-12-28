@@ -8,6 +8,7 @@ package org.chocosolver.parser.flatzinc;
 
 import org.chocosolver.solver.Model;
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.ByteArrayInputStream;
@@ -455,5 +456,32 @@ public class FlatzincModelTest {
                         "constraint set_symdiff(s,{0,2},r);\n" +
                         "constraint set_in(3,r);\n" +
                         "solve satisfy;\n"), 2);
+    }
+
+    @DataProvider(name = "lex2")
+    public Object[][] lex2() {
+        // rows, columns, strict, number of solutions with values in 1..3 (from a brute-force enumeration)
+        return new Object[][]{
+                {2, 2, false, 29},
+                {2, 2, true, 20},
+                {2, 3, false, 112},
+                {2, 3, true, 59},
+                {3, 2, false, 112},
+                {3, 2, true, 59},
+                {1, 3, false, 10},
+                {1, 3, true, 1},
+                {3, 1, false, 10},
+                {3, 1, true, 1},
+        };
+    }
+
+    @Test(groups = "1s", dataProvider = "lex2", timeOut = 60000)
+    public void testLex2(int rows, int cols, boolean strict, int solutions) {
+        // Issue #1323: the columns were not ordered, and the matrix was read as a square one
+        Assert.assertEquals(countSolutions(
+                "predicate choco_fzn_lex2(array [int] of var int: x,int: cols,bool: strict);\n" +
+                        "array [1.." + rows * cols + "] of var 1..3: x:: output_array([1.." + rows + ",1.." + cols + "]);\n" +
+                        "constraint choco_fzn_lex2(x," + cols + "," + strict + ");\n" +
+                        "solve satisfy;\n"), solutions);
     }
 }
