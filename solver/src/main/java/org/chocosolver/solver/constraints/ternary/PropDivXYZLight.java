@@ -48,11 +48,11 @@ public class PropDivXYZLight extends Propagator<IntVar> {
             // ceil(x+1 / y) = z+1
             return new IntVar[]{m.intView(1, x, 1), y, m.intView(1, z, 1)};
         } else if (!x_flip && y_flip && z_flip) {
-            // ceil(x / -y) = -z
-            return new IntVar[]{x, m.intView(-1, y, 0), z};
+            // ceil(x+1 / -y) = -z+1
+            return new IntVar[]{m.intView(1, x, 1), m.intView(-1, y, 0), m.intView(-1, z, 1)};
         } else if (x_flip && !y_flip && z_flip) {
-            // ceil(-x / y) = -z
-            return new IntVar[]{m.intView(-1, x, 0), y, m.intView(-1, z, 0)};
+            // ceil(-x+1 / y) = -z+1
+            return new IntVar[]{m.intView(-1, x, 1), y, m.intView(-1, z, 1)};
         } else if (x_flip && y_flip && !z_flip) {
             // ceil(-x+1 / -y) = z+1
             return new IntVar[]{m.intView(-1, x, 1), m.intView(-1, y, 0), m.intView(1, z, 1)};
