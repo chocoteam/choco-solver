@@ -139,21 +139,22 @@ public class PropDiffN extends Propagator<IntVar> {
     }
 
     private void energyCheck(int i) throws ContradictionException {
-        int xm = vars[i].getLB();
-        int xM = vars[i].getUB() + vars[i + 2 * n].getUB();
-        int ym = vars[i + n].getLB();
-        int yM = vars[i + n].getUB() + vars[i + 3 * n].getUB();
-        int am = vars[i + 2 * n].getLB() * vars[i + 3 * n].getLB();
+        // long arithmetic: the areas may not fit into an int, even when the bounds do
+        long xm = vars[i].getLB();
+        long xM = (long) vars[i].getUB() + vars[i + 2 * n].getUB();
+        long ym = vars[i + n].getLB();
+        long yM = (long) vars[i + n].getUB() + vars[i + 3 * n].getUB();
+        long am = (long) vars[i + 2 * n].getLB() * vars[i + 3 * n].getLB();
         int xLengthMin = vars[i + 2 * n].getLB();
         int yLengthMin = vars[i + 3 * n].getLB();
         ISetIterator iter = overlappingBoxes.getNeighborsOf(i).iterator();
         while (iter.hasNext()) {
             int j = iter.nextInt();
             xm = Math.min(xm, vars[j].getLB());
-            xM = Math.max(xM, vars[j].getUB() + vars[j + 2 * n].getUB());
+            xM = Math.max(xM, (long) vars[j].getUB() + vars[j + 2 * n].getUB());
             ym = Math.min(ym, vars[j + n].getLB());
-            yM = Math.max(yM, vars[j + n].getUB() + vars[j + 3 * n].getUB());
-            am += vars[j + 2 * n].getLB() * vars[j + 3 * n].getLB();
+            yM = Math.max(yM, (long) vars[j + n].getUB() + vars[j + 3 * n].getUB());
+            am += (long) vars[j + 2 * n].getLB() * vars[j + 3 * n].getLB();
             if (am > (xM - xm) * (yM - ym)) {
                 fails(); // TODO: could be more precise, for explanation purpose
             }
@@ -162,7 +163,7 @@ public class PropDiffN extends Propagator<IntVar> {
         }
 
         if (xLengthMin > 0 && yLengthMin > 0) {
-            int maxNumberRectangles = ((xM - xm) / xLengthMin) * ((yM - ym) / yLengthMin);
+            long maxNumberRectangles = ((xM - xm) / xLengthMin) * ((yM - ym) / yLengthMin);
             if (maxNumberRectangles < overlappingBoxes.getNeighborsOf(i).size() + 1) {
                 fails();
             }

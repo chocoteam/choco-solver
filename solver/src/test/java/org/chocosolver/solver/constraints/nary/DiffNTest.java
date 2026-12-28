@@ -7,6 +7,7 @@
 package org.chocosolver.solver.constraints.nary;
 
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.SettingsBuilder;
 import org.chocosolver.solver.Solver;
 import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.variables.IntVar;
@@ -82,4 +83,22 @@ public class DiffNTest {
         Assert.assertEquals(model.getSolver().getSolutionCount(), 1);
     }
 
+    @DataProvider
+    public Object[][] largeCoordinates() {
+        // from 46_340, the area of the bounding box does not fit into an int
+        return new Object[][]{
+                {46_339, false}, {46_340, false}, {65_535, false},
+                {46_339, true}, {46_340, true}, {65_535, true}
+        };
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProvider = "largeCoordinates")
+    public void testBoundingBoxAreaOverflow(int ub, boolean lcg) {
+        Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+        IntVar[] x = model.intVarArray("x", 2, 0, ub);
+        IntVar[] y = model.intVarArray("y", 2, 0, ub);
+        IntVar[] size = new IntVar[]{model.intVar(1), model.intVar(1)};
+        model.diffN(x, y, size, size, false).post();
+        Assert.assertTrue(model.getSolver().solve());
+    }
 }
