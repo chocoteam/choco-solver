@@ -14,6 +14,9 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Constraints
+- Fix integer overflow in the energy check of `diffN`, which reported satisfiable models as unsatisfiable when the area of the bounding box does not fit into an `int` (#1325)
+
 #### Contributors to this release:
 
 
