@@ -1,0 +1,10 @@
+predicate fzn_bin_packing_load(int: offset,array [int] of var int: load,array [int] of var int: bin,array [int] of int: w);
+
+array [1..2] of var 0..2: load;
+array [1..1] of var 1..1: bin;
+array [1..1] of int: w = [1];
+
+constraint fzn_bin_packing_load(0,load,bin,w);
+constraint int_eq(load[1],0);
+constraint int_eq(load[2],1);
+solve satisfy;

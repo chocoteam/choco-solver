@@ -14,6 +14,9 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Constraints
+- FlatZinc/MiniZinc `bin_packing_load` and `bin_packing_capa`: honour the load or capacity array index set when posting `binPacking` (pass `min(index_set(...))` from the MiniZinc definitions; fixes incorrect solutions and false SAT/UNSAT with non-1-based arrays, #1321)
+
 #### Contributors to this release:
 
 

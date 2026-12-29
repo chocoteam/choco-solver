@@ -1,0 +1,8 @@
+predicate fzn_bin_packing_capa(int: offset,array [int] of int: c,array [int] of var int: bin,array [int] of int: w);
+
+array [1..2] of int: c = [2,0];
+array [1..1] of var 1..1: bin;
+array [1..1] of int: w = [1];
+
+constraint fzn_bin_packing_capa(0,c,bin,w);
+solve satisfy;

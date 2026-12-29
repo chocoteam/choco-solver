@@ -86,4 +86,41 @@ public class RegressionTest {
             Assert.assertEquals(fzn.getModel().getSolver().getObjectiveManager().getBestSolutionValue(), bst, "Unexpected best solution");
         }
     }
+
+    /** Regression for chocoteam/choco-solver#1321 (non-1-based load array indices). */
+    @Test(groups = "mzn", timeOut = 60000)
+    public void testIssue1321BinPackingLoadOffset() throws SetUpException {
+        Flatzinc fzn = new Flatzinc();
+        String file = this.getClass().getResource("/flatzinc/regression/issue1321_bin_packing_load_offset.fzn").getFile();
+        fzn.setUp(new String[]{file, "-lvl", "SILENT", "-p", "1"});
+        fzn.createSolver();
+        fzn.buildModel();
+        fzn.configureSearch();
+        fzn.solve();
+        Assert.assertEquals(fzn.getModel().getSolver().getSolutionCount(), 1, "Expected SAT with load[1]=0 and load[2]=1");
+    }
+
+    @Test(groups = "mzn", timeOut = 60000)
+    public void testIssue1321BinPackingCapaSat() throws SetUpException {
+        String file = this.getClass().getResource("/flatzinc/regression/issue1321_bin_packing_capa_sat.fzn").getFile();
+        Flatzinc fzn = new Flatzinc();
+        fzn.setUp(new String[]{file, "-lvl", "SILENT", "-p", "1"});
+        fzn.createSolver();
+        fzn.buildModel();
+        fzn.configureSearch();
+        fzn.solve();
+        Assert.assertEquals(fzn.getModel().getSolver().getSolutionCount(), 1, "Expected SAT (item in bin 1, capacity 2)");
+    }
+
+    @Test(groups = "mzn", timeOut = 60000)
+    public void testIssue1321BinPackingCapaUnsat() throws SetUpException {
+        String file = this.getClass().getResource("/flatzinc/regression/issue1321_bin_packing_capa_unsat.fzn").getFile();
+        Flatzinc fzn = new Flatzinc();
+        fzn.setUp(new String[]{file, "-lvl", "SILENT", "-p", "1"});
+        fzn.createSolver();
+        fzn.buildModel();
+        fzn.configureSearch();
+        fzn.solve();
+        Assert.assertEquals(fzn.getModel().getSolver().getSolutionCount(), 0, "Expected UNSAT (bin 1 has capacity 0)");
+    }
 }
