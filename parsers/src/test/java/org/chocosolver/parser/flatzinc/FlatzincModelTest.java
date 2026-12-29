@@ -7,11 +7,14 @@
 package org.chocosolver.parser.flatzinc;
 
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.variables.IntVar;
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 
 /*
  * User : CPRUDHOM
@@ -226,6 +229,39 @@ public class FlatzincModelTest {
             fzn.datas[0].onSolution();
         }
         Assert.assertEquals(model.getSolver().getSolutionCount(), 4);
+    }
+
+    @DataProvider(name = "args")
+    public Object[][] args() {
+        return new Object[][]{
+                {"fzn_maximum_arg_int", "int", "1,3,2"},
+                {"fzn_minimum_arg_int", "int", "3,1,2"},
+                {"fzn_maximum_arg_bool", "bool", "false,true,false"},
+                {"fzn_minimum_arg_bool", "bool", "true,false,true"},
+        };
+    }
+
+    @Test(groups = "1s", dataProvider = "args")
+    public void testArgOffset(String name, String type, String values) {
+        // The second element is selected, whose index is 'offset' + 1
+        for (int offset : new int[]{-2, 0, 1, 5}) {
+            InputStream in = new ByteArrayInputStream((
+                    "predicate " + name + "(array [int] of var " + type + ": x,var int: z,int: offset);\n" +
+                            "var -10..10: A:: output_var;\n" +
+                            "array [1..3] of var " + type + ": X_INTRODUCED_0_ = [" + values + "];\n" +
+                            "constraint " + name + "(X_INTRODUCED_0_,A," + offset + ");\n" +
+                            "solve  satisfy;\n").getBytes());
+
+            Flatzinc fzn = new Flatzinc(true, false, 1);
+            fzn.createSolver();
+            fzn.parse(fzn.getModel(), fzn.datas[0], in);
+            Model model = fzn.getModel();
+
+            Assert.assertTrue(model.getSolver().solve());
+            IntVar a = (IntVar) Arrays.stream(model.getVars()).filter(v -> v.getName().equals("A")).findFirst().get();
+            Assert.assertEquals(a.getValue(), offset + 1);
+            Assert.assertFalse(model.getSolver().solve());
+        }
     }
 
     @Test(groups = "1s")

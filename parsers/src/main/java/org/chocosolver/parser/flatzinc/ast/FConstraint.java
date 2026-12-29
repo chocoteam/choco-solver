@@ -2088,7 +2088,8 @@ public enum FConstraint {
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
             BoolVar[] x = exps.get(0).toBoolVarArray(model);
             IntVar z = exps.get(1).intVarValue(model);
-            model.argmax(z, 1, x).post();
+            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
+            model.argmax(z, offset, x).post();
         }
     },
     fzn_maximum_arg_int {
@@ -2096,7 +2097,8 @@ public enum FConstraint {
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
             IntVar[] x = exps.get(0).toIntVarArray(model);
             IntVar z = exps.get(1).intVarValue(model);
-            model.argmax(z, 1, x).post();
+            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
+            model.argmax(z, offset, x).post();
         }
     },
     fzn_minimum_arg_bool {
@@ -2104,7 +2106,8 @@ public enum FConstraint {
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
             BoolVar[] x = exps.get(0).toBoolVarArray(model);
             IntVar z = exps.get(1).intVarValue(model);
-            model.argmin(z, 1, x).post();
+            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
+            model.argmin(z, offset, x).post();
         }
     },
     fzn_minimum_arg_int {
@@ -2112,7 +2115,8 @@ public enum FConstraint {
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
             IntVar[] x = exps.get(0).toIntVarArray(model);
             IntVar z = exps.get(1).intVarValue(model);
-            model.argmin(z, 1, x).post();
+            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
+            model.argmin(z, offset, x).post();
         }
     },
     // redefinitions.mzn

@@ -14,6 +14,9 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Parsers
+- FlatZinc: `arg_max` and `arg_min` use the first index of the array as the offset of the result: it was always 1, so a model with an array indexed from 0 could be wrongly unsatisfiable (#1322)
+
 #### Contributors to this release:
 
 
