@@ -5,8 +5,14 @@
 % - forall i, w[i] >= 0
 %-----------------------------------------------------------------------------%
 
-predicate fzn_bin_packing_load(array[int] of var int: load,
+predicate fzn_bin_packing_load(int: offset,
+                           array[int] of var int: load,
                            array[int] of var int: bin,
                            array[int] of int: w);
+
+predicate fzn_bin_packing_load(array[int] of var int: load,
+                           array[int] of var int: bin,
+                           array[int] of int: w) =
+    fzn_bin_packing_load(min(index_set(load)), load, bin, w);
 
 %-----------------------------------------------------------------------------%

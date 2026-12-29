@@ -864,22 +864,39 @@ public enum FConstraint {
         @Override
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
 
-            int[] c = exps.get(0).toIntArray();
-            IntVar[] item_bin = exps.get(1).toIntVarArray(model);
-            int[] item_size = exps.get(2).toIntArray();
+            int offset;
+            int cIdx;
+            int binIdx;
+            int sizeIdx;
+            if (exps.size() == 4) {
+                offset = exps.get(0).intValue();
+                cIdx = 1;
+                binIdx = 2;
+                sizeIdx = 3;
+            } else {
+                offset = 1;
+                cIdx = 0;
+                binIdx = 1;
+                sizeIdx = 2;
+            }
+            int[] c = exps.get(cIdx).toIntArray();
+            IntVar[] item_bin = exps.get(binIdx).toIntVarArray(model);
+            int[] item_size = exps.get(sizeIdx).toIntArray();
+            int minBin = offset;
+            int maxBin = offset + c.length - 1;
             for (int i = 0; i < item_bin.length; i++) {
-                if (item_bin[i].getLB() < 1) {
-                    model.arithm(item_bin[i], ">=", 1).post();
+                if (item_bin[i].getLB() < minBin) {
+                    model.arithm(item_bin[i], ">=", minBin).post();
                 }
-                if (item_bin[i].getUB() > c.length) {
-                    model.arithm(item_bin[i], "<=", c.length).post();
+                if (item_bin[i].getUB() > maxBin) {
+                    model.arithm(item_bin[i], "<=", maxBin).post();
                 }
             }
             IntVar[] loads = new IntVar[c.length];
             for (int i = 0; i < c.length; i++) {
                 loads[i] = model.intVar("load_" + i, 0, c[i], true);
             }
-            model.binPacking(item_bin, item_size, loads, 1).post();
+            model.binPacking(item_bin, item_size, loads, offset).post();
 
         }
     },
@@ -893,18 +910,35 @@ public enum FConstraint {
         @Override
         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
 
-            IntVar[] loads = exps.get(0).toIntVarArray(model);
-            IntVar[] item_bin = exps.get(1).toIntVarArray(model);
-            int[] item_size = exps.get(2).toIntArray();
+            int offset;
+            int loadIdx;
+            int binIdx;
+            int sizeIdx;
+            if (exps.size() == 4) {
+                offset = exps.get(0).intValue();
+                loadIdx = 1;
+                binIdx = 2;
+                sizeIdx = 3;
+            } else {
+                offset = 1;
+                loadIdx = 0;
+                binIdx = 1;
+                sizeIdx = 2;
+            }
+            IntVar[] loads = exps.get(loadIdx).toIntVarArray(model);
+            IntVar[] item_bin = exps.get(binIdx).toIntVarArray(model);
+            int[] item_size = exps.get(sizeIdx).toIntArray();
+            int minBin = offset;
+            int maxBin = offset + loads.length - 1;
             for (int i = 0; i < item_bin.length; i++) {
-                if (item_bin[i].getLB() < 1) {
-                    model.arithm(item_bin[i], ">=", 1).post();
+                if (item_bin[i].getLB() < minBin) {
+                    model.arithm(item_bin[i], ">=", minBin).post();
                 }
-                if (item_bin[i].getUB() > loads.length) {
-                    model.arithm(item_bin[i], "<=", loads.length).post();
+                if (item_bin[i].getUB() > maxBin) {
+                    model.arithm(item_bin[i], "<=", maxBin).post();
                 }
             }
-            model.binPacking(item_bin, item_size, loads, 1).post();
+            model.binPacking(item_bin, item_size, loads, offset).post();
 
         }
     },
