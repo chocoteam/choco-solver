@@ -1185,12 +1185,28 @@ public enum FConstraint {
             IntVar[] d = exps.get(1).toIntVarArray(model);
             for (int i = 0; i < s.length; i++) {
                 for (int j = i + 1; j < s.length; j++) {
+                    long mij = (long) s[i].getUB() + d[i].getUB() - s[j].getLB();
+                    long mji = (long) s[j].getUB() + d[j].getUB() - s[i].getLB();
+                    if (mij <= 0 || mji <= 0) {
+                        // One precedence already holds for every value in the domains.
+                        continue;
+                    }
                     BoolVar b = model.boolVar();
-                    model.scalar(new IntVar[]{s[i], d[i], s[j], b},
-                            new int[]{1, 1, -1, -(s[i].getUB() + d[i].getUB())}, "<=", 0).post();
-                    model.scalar(new IntVar[]{s[j], d[j], s[i], b.not()},
-                            new int[]{1, 1, -1, -(s[j].getUB() + d[j].getUB())}, "<=", 0).post();
+                    postPrecedence(model, s[i], d[i], s[j], b, mij);
+                    postPrecedence(model, s[j], d[j], s[i], b.not(), mji);
                 }
+            }
+        }
+
+        private void postPrecedence(Model model, IntVar start, IntVar duration, IntVar next,
+                                    BoolVar relax, long bigM) {
+            if (bigM <= Integer.MAX_VALUE) {
+                model.scalar(new IntVar[]{start, duration, next, relax},
+                        new int[]{1, 1, -1, -(int) bigM}, "<=", 0).post();
+            } else {
+                // The exact coefficient does not fit in an int; do not truncate it.
+                model.scalar(new IntVar[]{start, duration, next},
+                        new int[]{1, 1, -1}, "<=", 0).impliedBy(relax.not());
             }
         }
     },
