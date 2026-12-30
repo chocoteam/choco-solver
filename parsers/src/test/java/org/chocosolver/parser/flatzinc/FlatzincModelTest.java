@@ -8,6 +8,7 @@ package org.chocosolver.parser.flatzinc;
 
 import org.chocosolver.solver.Model;
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.ByteArrayInputStream;
@@ -455,5 +456,73 @@ public class FlatzincModelTest {
                         "constraint set_symdiff(s,{0,2},r);\n" +
                         "constraint set_in(3,r);\n" +
                         "solve satisfy;\n"), 2);
+    }
+
+    @DataProvider(name = "lex2")
+    public Object[][] lex2() {
+        // rows, columns, strict, number of solutions with values in 1..3 (from a brute-force enumeration)
+        return new Object[][]{
+                {2, 2, false, 29},
+                {2, 2, true, 20},
+                {2, 3, false, 112},
+                {2, 3, true, 59},
+                {3, 2, false, 112},
+                {3, 2, true, 59},
+                {1, 3, false, 10},
+                {1, 3, true, 1},
+                {3, 1, false, 10},
+                {3, 1, true, 1},
+        };
+    }
+
+    @Test(groups = "1s", dataProvider = "lex2", timeOut = 60000)
+    public void testLex2(int rows, int cols, boolean strict, int solutions) {
+        // Issue #1323: the columns were not ordered, and the matrix was read as a square one
+        Assert.assertEquals(countSolutions(
+                "predicate choco_fzn_lex2(array [int] of var int: x,int: cols,bool: strict);\n" +
+                        "array [1.." + rows * cols + "] of var 1..3: x:: output_array([1.." + rows + ",1.." + cols + "]);\n" +
+                        "constraint choco_fzn_lex2(x," + cols + "," + strict + ");\n" +
+                        "solve satisfy;\n"), solutions);
+    }
+
+    @DataProvider(name = "strict")
+    public Object[][] strict() {
+        return new Object[][]{{false}, {true}};
+    }
+
+    @Test(groups = "1s", dataProvider = "strict", timeOut = 60000)
+    public void testLex2ColumnOrder(boolean strict) {
+        // Issue #1323, case 1: the first column starts with 2 and the second one with 1
+        Assert.assertEquals(countSolutions(
+                "predicate choco_fzn_lex2(array [int] of var int: x,int: cols,bool: strict);\n" +
+                        "var 1..2: x21;\n" +
+                        "var 1..2: x22;\n" +
+                        "array [1..4] of var int: x:: output_array([1..2,1..2]) = [2,1,x21,x22];\n" +
+                        "constraint choco_fzn_lex2(x,2," + strict + ");\n" +
+                        "solve satisfy;\n"), 0);
+    }
+
+    @Test(groups = "1s", dataProvider = "strict", timeOut = 60000)
+    public void testLex2RectangularUnsat(boolean strict) {
+        // Issue #1323, case 2: the first row starts with 2 and the second one with 1
+        Assert.assertEquals(countSolutions(
+                "predicate choco_fzn_lex2(array [int] of var int: x,int: cols,bool: strict);\n" +
+                        "var 1..2: x12;\n" +
+                        "var 1..2: x13;\n" +
+                        "var 1..2: x22;\n" +
+                        "var 1..2: x23;\n" +
+                        "array [1..6] of var int: x:: output_array([1..2,1..3]) = [2,x12,x13,1,x22,x23];\n" +
+                        "constraint choco_fzn_lex2(x,3," + strict + ");\n" +
+                        "solve satisfy;\n"), 0);
+    }
+
+    @Test(groups = "1s", dataProvider = "strict", timeOut = 60000)
+    public void testLex2RectangularSat(boolean strict) {
+        // Issue #1323, case 3: the rows and the columns of this 3x4 matrix are strictly ordered
+        Assert.assertEquals(countSolutions(
+                "predicate choco_fzn_lex2(array [int] of var int: x,int: cols,bool: strict);\n" +
+                        "array [1..12] of var int: x:: output_array([1..3,1..4]) = [1,2,3,3,2,3,1,2,3,3,3,3];\n" +
+                        "constraint choco_fzn_lex2(x,4," + strict + ");\n" +
+                        "solve satisfy;\n"), 1);
     }
 }

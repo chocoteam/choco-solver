@@ -9,6 +9,9 @@ NEXT MILESTONE
 
 ### Major features:
 
+#### Parsers
+- FlatZinc: fix `lex2` and `strict_lex2` (#1323): only the rows were ordered, not the columns, and the matrix was read as a square one, so a rectangular matrix was cut into wrong rows (solutions were lost, and wrong ones accepted)
+
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
