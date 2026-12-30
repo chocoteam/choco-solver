@@ -12,6 +12,7 @@ NEXT MILESTONE
 ### Deprecated API (to be removed in next release):
 
 ### Other closed issues and pull requests:
+- Fix FlatZinc `fzn_disjunctive_strict` incorrectly rejecting valid schedules with negative start times in both CP and LCG modes (#1330).
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
 #### Contributors to this release:

@@ -9,9 +9,11 @@ package org.chocosolver.parser.flatzinc.parser;
 import org.chocosolver.parser.flatzinc.Flatzinc4Parser;
 import org.chocosolver.parser.flatzinc.ast.Datas;
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.SettingsBuilder;
 import org.chocosolver.solver.constraints.Arithmetic;
 import org.chocosolver.solver.constraints.Constraint;
 import org.chocosolver.solver.constraints.unary.BooleanConstraint;
+import org.chocosolver.solver.variables.IntVar;
 import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -91,4 +93,49 @@ public class ConstraintTest extends GrammarTest {
     }
 
 
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictWithNegativeStarts() throws IOException {
+        checkDisjunctiveStrict(-2, -1, 1, 1);
+    }
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictWithUnequalDurations() throws IOException {
+        checkDisjunctiveStrict(-2, 1, 1, 2);
+        checkDisjunctiveStrict(0, 3, 1, 2);
+    }
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictWithoutFeasibleSchedule() throws IOException {
+        checkDisjunctiveStrict(-2, -1, 2, 2);
+    }
+
+    private void checkDisjunctiveStrict(int lb, int ub, int duration0, int duration1) throws IOException {
+        int expected = 0;
+        for (int start0 = lb; start0 <= ub; start0++) {
+            for (int start1 = lb; start1 <= ub; start1++) {
+                if (start0 + duration0 <= start1 || start1 + duration1 <= start0) {
+                    expected++;
+                }
+            }
+        }
+        for (boolean lcg : new boolean[]{false, true}) {
+            Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+            Datas datas = new Datas();
+            IntVar[] starts = model.intVarArray("s", 2, lb, ub);
+            datas.register("s", starts);
+            Flatzinc4Parser fp = parser("constraint fzn_disjunctive_strict(s,["
+                    + duration0 + "," + duration1 + "]);", model, datas);
+            fp.constraint();
+
+            int solutions = 0;
+            while (model.getSolver().solve()) {
+                int start0 = starts[0].getValue();
+                int start1 = starts[1].getValue();
+                Assert.assertTrue(start0 + duration0 <= start1 || start1 + duration1 <= start0);
+                solutions++;
+            }
+            Assert.assertEquals(solutions, expected, "LCG = " + lcg);
+        }
+    }
 }

@@ -65,6 +65,8 @@ minizinc --solver org.choco.choco model.mzn data.dzn
 The standard MiniZinc options are supported (`-a`, `-f`, `-n`, `-p`, `-r`, `-s`, `-t`),
 as well as `--fzn-flag -lcg` to turn on Lazy Clause Generation.
 
+Scheduling constraints such as `disjunctive` support negative start times in both the default CP mode and LCG mode.
+
 ## From the source code
 
 When working from the source code, nothing needs to be installed:

@@ -1186,10 +1186,10 @@ public enum FConstraint {
             for (int i = 0; i < s.length; i++) {
                 for (int j = i + 1; j < s.length; j++) {
                     BoolVar b = model.boolVar();
-                    model.scalar(new IntVar[]{s[i], d[i], s[j], b},
-                            new int[]{1, 1, -1, -(s[i].getUB() + d[i].getUB())}, "<=", 0).post();
-                    model.scalar(new IntVar[]{s[j], d[j], s[i], b.not()},
-                            new int[]{1, 1, -1, -(s[j].getUB() + d[j].getUB())}, "<=", 0).post();
+                    model.scalar(new IntVar[]{s[i], d[i], s[j]},
+                            new int[]{1, 1, -1}, "<=", 0).impliedBy(b.not());
+                    model.scalar(new IntVar[]{s[j], d[j], s[i]},
+                            new int[]{1, 1, -1}, "<=", 0).impliedBy(b);
                 }
             }
         }
