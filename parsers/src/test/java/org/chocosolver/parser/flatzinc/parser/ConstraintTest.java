@@ -12,6 +12,7 @@ import org.chocosolver.solver.Model;
 import org.chocosolver.solver.SettingsBuilder;
 import org.chocosolver.solver.constraints.Arithmetic;
 import org.chocosolver.solver.constraints.Constraint;
+import org.chocosolver.solver.constraints.ConstraintsName;
 import org.chocosolver.solver.constraints.unary.BooleanConstraint;
 import org.chocosolver.solver.variables.IntVar;
 import org.testng.Assert;
@@ -19,6 +20,10 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * <br/>
@@ -108,6 +113,75 @@ public class ConstraintTest extends GrammarTest {
     @Test(groups = "1s")
     public void disjunctiveStrictWithoutFeasibleSchedule() throws IOException {
         checkDisjunctiveStrict(-2, -1, 2, 2);
+    }
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictUsesTightBigMWithVariableDurations() throws IOException {
+        checkDisjunctiveStrictDomains(new int[]{-3, 1}, new int[]{-2, 2},
+                new int[]{1, 2}, new int[]{1, 3}, true);
+    }
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictWithAlreadyOrderedDomains() throws IOException {
+        checkDisjunctiveStrictDomains(new int[]{-4, -3}, new int[]{0, 1},
+                new int[]{1, 2}, new int[]{1, 1}, false);
+        checkDisjunctiveStrictDomains(new int[]{0, 1}, new int[]{-4, -3},
+                new int[]{1, 1}, new int[]{1, 2}, false);
+        checkDisjunctiveStrictDomains(new int[]{-1, -1}, new int[]{-1, -1},
+                new int[]{0, 0}, new int[]{0, 0}, false);
+    }
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictWithZeroDuration() throws IOException {
+        checkDisjunctiveStrictDomains(new int[]{-2, 0}, new int[]{-1, 1},
+                new int[]{0, 0}, new int[]{1, 2}, true);
+    }
+
+    @Test(groups = "1s")
+    public void disjunctiveStrictWithLargeBounds() throws IOException {
+        checkDisjunctiveStrictDomains(new int[]{1_400_000_000, 1_400_000_002}, new int[]{-10, -8},
+                new int[]{900_000_000, 900_000_000}, new int[]{1_400_000_010, 1_400_000_012}, false);
+        checkDisjunctiveStrictDomains(new int[]{-10, -8}, new int[]{1_400_000_000, 1_400_000_002},
+                new int[]{1_400_000_010, 1_400_000_012}, new int[]{900_000_000, 900_000_000}, false);
+    }
+
+    private void checkDisjunctiveStrictDomains(int[] start0Domain, int[] start1Domain,
+                                               int[] duration0Domain, int[] duration1Domain,
+                                               boolean expectBigM) throws IOException {
+        Set<List<Integer>> expected = new HashSet<>();
+        for (int start0 = start0Domain[0]; start0 <= start0Domain[1]; start0++) {
+            for (int start1 = start1Domain[0]; start1 <= start1Domain[1]; start1++) {
+                for (int duration0 = duration0Domain[0]; duration0 <= duration0Domain[1]; duration0++) {
+                    for (int duration1 = duration1Domain[0]; duration1 <= duration1Domain[1]; duration1++) {
+                        if ((long) start0 + duration0 <= start1 || (long) start1 + duration1 <= start0) {
+                            expected.add(List.of(start0, start1, duration0, duration1));
+                        }
+                    }
+                }
+            }
+        }
+        for (boolean lcg : new boolean[]{false, true}) {
+            Model model = new Model(SettingsBuilder.init().setLCG(lcg));
+            IntVar[] starts = {model.intVar("s0", start0Domain[0], start0Domain[1]),
+                    model.intVar("s1", start1Domain[0], start1Domain[1])};
+            IntVar[] durations = {model.intVar("d0", duration0Domain[0], duration0Domain[1]),
+                    model.intVar("d1", duration1Domain[0], duration1Domain[1])};
+            Datas datas = new Datas();
+            datas.register("s", starts);
+            datas.register("d", durations);
+            parser("constraint fzn_disjunctive_strict(s,d);", model, datas).constraint();
+            if (expectBigM) {
+                Assert.assertFalse(Arrays.stream(model.getCstrs()).anyMatch(c ->
+                        ConstraintsName.IMPLIEDCONSTRAINT.equals(c.getName())),
+                        "Representable Big-M bounds should keep scalar filtering");
+            }
+            Set<List<Integer>> actual = new HashSet<>();
+            while (model.getSolver().solve()) {
+                Assert.assertTrue(actual.add(List.of(starts[0].getValue(), starts[1].getValue(),
+                        durations[0].getValue(), durations[1].getValue())), "Duplicate schedule, LCG = " + lcg);
+            }
+            Assert.assertEquals(actual, expected, "LCG = " + lcg);
+        }
     }
 
     private void checkDisjunctiveStrict(int lb, int ub, int duration0, int duration1) throws IOException {
