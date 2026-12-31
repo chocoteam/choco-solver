@@ -515,8 +515,11 @@ public interface IDecompositionFactory extends ISelf<Model> {
         for (int i = 0; i < c.length; i++) {
             if (i > 0) t[i - 1] = 0;
             t[i] = 1;
-            t[c.length] = x[i];
-            tuples.add(t.clone());
+            // A value y cannot take gives no tuple. It must not be added, as it may be equal to 'star'.
+            if (y.contains(x[i])) {
+                t[c.length] = x[i];
+                tuples.add(t.clone());
+            }
         }
         ref().table(ArrayUtils.append(c, new IntVar[]{y}), tuples).post();
     }
