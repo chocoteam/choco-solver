@@ -106,4 +106,34 @@ public class IfThenElseTest {
         }
         Assert.assertEquals(solver.getSolutionCount(), 32);
     }
+
+    @Test(groups = "1s")
+    public void testConstantOutOfDomain() {
+        Model model = new Model();
+        BoolVar a = model.boolVar("a", true);
+        IntVar y = model.intVar("y", 0, 1);
+        model.ifThenElseDec(new BoolVar[]{a, model.boolVar(true)}, new int[]{2, 0}, y);
+        Assert.assertFalse(model.getSolver().solve());
+    }
+
+    @Test(groups = "1s")
+    public void testConstantsAgainstDefinition() {
+        for (int x0 = -2; x0 <= 5; x0++) {
+            for (int x1 = -2; x1 <= 5; x1++) {
+                Model model = new Model();
+                BoolVar[] c = model.boolVarArray("c", 2);
+                IntVar y = model.intVar("y", new int[]{0, 1, 3});
+                int expected = 3; // both conditions are false: y is free
+                expected += y.contains(x0) ? 2 : 0; // c[0] is true, c[1] is free
+                expected += y.contains(x1) ? 1 : 0; // only c[1] is true
+                model.ifThenElseDec(c, new int[]{x0, x1}, y);
+                Solver solver = model.getSolver();
+                while (solver.solve()) {
+                    int chosen = c[0].isInstantiatedTo(1) ? x0 : c[1].isInstantiatedTo(1) ? x1 : y.getValue();
+                    Assert.assertEquals(y.getValue(), chosen);
+                }
+                Assert.assertEquals(solver.getSolutionCount(), expected, "x = [" + x0 + ", " + x1 + "]");
+            }
+        }
+    }
 }

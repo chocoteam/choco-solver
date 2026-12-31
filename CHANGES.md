@@ -14,6 +14,9 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Constraints and modeling
+- Fix `ifThenElseDec` with constant values (#1332): wrong solutions were accepted when a value is out of the domain of `y`
+
 #### Contributors to this release:
 
 
