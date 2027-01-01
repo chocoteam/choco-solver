@@ -14,7 +14,11 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Constraints
+- `tree`: no longer loses solutions when the offset is not 0: the dominator-based filtering ignored the offset (#1336)
+
 #### Contributors to this release:
+- Ajay Police Patil <37379256+ajay1297@users.noreply.github.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.5...v6.0.6
