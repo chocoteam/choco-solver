@@ -45,24 +45,35 @@ public class PropSortedIntChannel extends Propagator<Variable> {
         for (int i = set.getUB().size(); i < ints.length; i++) {
             ints[i].instantiateTo(nullValue, this);
         }
-        int[] sortedLB = set.getLB().toArray();
-        Arrays.sort(sortedLB);
-        // Instantiate ints that are positioned within the kernel to the sorted kernel value.
-        for (int i = 0; i < sortedLB.length && i < ints.length; i++) {
-            ints[i].instantiateTo(sortedLB[i] + offset, this);
-        }
-        if (sortedLB.length < set.getUB().size()) {
-            // Filter possible values of ints positioned out of the kernel and within the envelope.
-            for (int i = sortedLB.length; i < set.getUB().size() && i < ints.length; i++) {
-                for (int k = 0; k < sortedLB.length; k++) {
-                    if (sortedLB[k] != nullValue) {
-                        ints[i].removeValue(sortedLB[k], this);
-                    }
+        int[] lb = set.getLB().toArray();
+        int[] ub = set.getUB().toArray();
+        // A mandatory element v ends up at a rank between the number of mandatory elements
+        // smaller than v and the number of possible elements smaller than v, because smaller
+        // optional elements may or may not be added to the set.
+        for (int v : lb) {
+            int minRank = 0;
+            int maxRank = 0;
+            for (int k : lb) {
+                if (k < v) {
+                    minRank++;
+                }
+            }
+            for (int k : ub) {
+                if (k < v) {
+                    maxRank++;
+                }
+            }
+            if (minRank == maxRank && minRank < ints.length) {
+                ints[minRank].instantiateTo(v + offset, this);
+            }
+            // Positions outside the kernel can hold a mandatory element only within its possible ranks.
+            for (int i = lb.length; i < ub.length && i < ints.length; i++) {
+                if ((i < minRank || i > maxRank) && v + offset != nullValue) {
+                    ints[i].removeValue(v + offset, this);
                 }
             }
         }
     }
-
 
     @Override
     public ESat isEntailed() {

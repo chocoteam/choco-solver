@@ -39,6 +39,42 @@ public class SortedSetIntsChannelTest {
         Assert.assertEquals(model.getSolver().getSolutionCount(), Math.pow(2, 5));
     }
 
+    // #1335: a smaller optional element can be added, which shifts the rank of a mandatory element.
+    @Test(groups = "1s", timeOut=60000)
+    public void testOptionalSmallerElementShiftsMandatoryElement() {
+        Model model = new Model();
+        SetVar s = model.setVar("s", new int[]{2}, new int[]{1, 2});
+        IntVar[] x = model.intVarArray("x", 2, new int[]{0, 1, 2});
+        model.sortedSetIntsChanneling(s, x, 0, 0).post();
+        x[0].eq(1).post();
+        Assert.assertTrue(model.getSolver().solve());
+        Assert.assertEquals(s.getValue().toArray(), new int[]{1, 2});
+        Assert.assertEquals(x[1].getValue(), 2);
+    }
+
+    @Test(groups = "1s", timeOut=60000)
+    public void testOptionalSmallerElementShiftsMandatoryElementWithOffset() {
+        Model model = new Model();
+        SetVar s = model.setVar("s", new int[]{2}, new int[]{1, 2});
+        IntVar[] x = model.intVarArray("x", 2, new int[]{0, 2, 3});
+        model.sortedSetIntsChanneling(s, x, 0, 1).post();
+        x[0].eq(2).post();
+        Assert.assertTrue(model.getSolver().solve());
+        Assert.assertEquals(s.getValue().toArray(), new int[]{1, 2});
+        Assert.assertEquals(x[1].getValue(), 3);
+    }
+
+    @Test(groups = "1s", timeOut=60000)
+    public void testSetLtWithOptionalSmallerElement() {
+        Model model = new Model();
+        SetVar a = model.setVar("a", new int[]{}, new int[]{1, 2});
+        SetVar b = model.setVar("b", new int[]{2}, new int[]{2});
+        model.member(2, a).post();
+        model.setLt(a, b).post();
+        Assert.assertTrue(model.getSolver().solve());
+        Assert.assertEquals(a.getValue().toArray(), new int[]{1, 2});
+    }
+
     @Test(groups = "1s", timeOut=60000)
     public void testOneValueCannotBelongToTheSet() {
         Model model = new Model();
