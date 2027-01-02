@@ -88,7 +88,7 @@ public class PropAntiArborescences extends Propagator<IntVar> {
         for (int i = 0; i < n; i++) {
             int ub = vars[i].getUB();
             for (int y = vars[i].getLB(); y <= ub; y = vars[i].nextValue(y)) {
-                if (i == y) { // can be a root node
+                if (i == y - offSet) { // can be a root node
                     connectedGraph.addEdge(i, n);
                 } else {
                     connectedGraph.addEdge(i, y - offSet);
@@ -99,7 +99,7 @@ public class PropAntiArborescences extends Propagator<IntVar> {
             for (int x = 0; x < n; x++) {
                 int ub = vars[x].getUB();
                 for (int y = vars[x].getLB(); y <= ub; y = vars[x].nextValue(y)) {
-                    if (x != y) {
+                    if (x != y - offSet) {
                         if (domFinder.isDomminatedBy(y - offSet, x)) {
                             vars[x].removeValue(y, this);
                         }
