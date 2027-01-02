@@ -12,15 +12,19 @@
 package org.chocosolver.solver.constraints.nary;
 
 import org.chocosolver.solver.Model;
+import org.chocosolver.solver.Providers;
+import org.chocosolver.solver.Solution;
 import org.chocosolver.solver.Solver;
 import org.chocosolver.solver.search.loop.monitors.IMonitorSolution;
 import org.chocosolver.solver.search.strategy.Search;
 import org.chocosolver.solver.search.strategy.strategy.FullyRandom;
+import org.chocosolver.solver.variables.BoolVar;
 import org.chocosolver.solver.variables.IntVar;
 import org.chocosolver.util.tools.ArrayUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+import java.util.Arrays;
 import java.util.BitSet;
 
 public class NValueTest {
@@ -81,6 +85,41 @@ public class NValueTest {
         Assert.assertEquals(model.getSolver().getSolutionCount(), 126);
     }
 
+    @Test(groups = "1s", timeOut = 60000)
+    public void testAtMostBoundedMaximize() {
+        Model model = new Model();
+        IntVar x = model.intVar("x", 1, 5, true);
+        IntVar y = model.intVar("y", 0);
+        model.atMostNValues(new IntVar[]{x, y}, model.intVar(2), false).post();
+        Solution best = model.getSolver().findOptimalSolution(x, Model.MAXIMIZE);
+        Assert.assertEquals(best.getIntVal(x), 5);
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProviderClass = Providers.class, dataProvider = "trueOrFalse")
+    public void testAtMostAllSolutions(boolean bounded) {
+        for (boolean strong : new boolean[]{false, true}) {
+            Model model = new Model();
+            IntVar[] xs = model.intVarArray("X", 3, 0, 3, bounded);
+            IntVar n = model.intVar("N", 1, 3);
+            model.atMostNValues(xs, n, strong).post();
+            model.getSolver().findAllSolutions();
+            // 4 assignments with 1 value, 36 with 2 and 24 with 3
+            Assert.assertEquals(model.getSolver().getSolutionCount(), 4 * 3 + 36 * 2 + 24, "strong=" + strong);
+        }
+    }
+
+    @Test(groups = "1s", timeOut = 60000, dataProviderClass = Providers.class, dataProvider = "trueOrFalse")
+    public void testAtMostReified(boolean bounded) {
+        Model model = new Model();
+        IntVar[] xs = model.intVarArray("X", 3, 0, 3, bounded);
+        IntVar n = model.intVar("N", 1, 3);
+        BoolVar b = model.atMostNValues(xs, n, false).reify();
+        while (model.getSolver().solve()) {
+            long nb = Arrays.stream(xs).mapToInt(IntVar::getValue).distinct().count();
+            Assert.assertEquals(b.getValue() == 1, nb <= n.getValue(), Arrays.toString(xs) + " " + n);
+        }
+        Assert.assertEquals(model.getSolver().getSolutionCount(), 4 * 4 * 4 * 3);
+    }
 
     @Test(groups = "1s", timeOut = 60000)
     public void testAtLeastFixed() {

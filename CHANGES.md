@@ -14,7 +14,11 @@ NEXT MILESTONE
 ### Other closed issues and pull requests:
 See [milestone 6.0.6](https://github.com/chocoteam/choco-solver/milestone/47)
 
+#### Constraints
+- `atMostNValues`: no longer loses solutions when a variable has a bounded domain: once a single new value was left, the variable could be fixed to its lower bound (#1334)
+
 #### Contributors to this release:
+- Ajay Police Patil <37379256+ajay1297@users.noreply.github.com>
 
 
 **Full Changelog**: https://github.com/chocoteam/choco-solver/compare/v6.0.5...v6.0.6

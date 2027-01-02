@@ -211,7 +211,7 @@ public class PropAtMostNValues extends Propagator<IntVar> {
             }
         } else {
             int lb = v.getLB();
-            int ub = v.getLB();
+            int ub = v.getUB();
             for (int val = v.getLB(); val <= ub; val = v.nextValue(val)) {
                 if (!valSet.get(val - minVal)) {
                     lb = val + 1;
